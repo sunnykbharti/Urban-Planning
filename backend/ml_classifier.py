@@ -10,10 +10,11 @@ Extracts high-dimensional visual feature vectors from civic & campus imagery:
 5. Geometric & Grate Structures (Hough line orientation peaks for storm grates and canals)
 
 Trained with supervised multi-class and binary ensemble classifiers to accurately identify:
-- Sanitary Clean Environments / Upright Dustbins (bin_empty) -> Clean Space Verified (Reporting Blocked)
-- Blocked Storm Drains, Gutters & Drainage Canals (blocked_drain) -> Drain / Water Clog
-- Solid Waste Piles & Scattered Trash (litter_pile) -> Solid Waste / Litter
-- Overflowing Bins & Receptacles (overflow) -> Solid Waste / Litter (Bin Overflow)
+- Clean Areas / Parts & Sanitary Environments (bin_empty) -> Clean Space Verified
+- Campus Waterlogging & Standing Water (waterlogging) -> Waterlogging
+- Blocked Storm Drains, Gutters & Drainage Canals (blocked_drain) -> Drainage Problem
+- Solid Waste Piles & Scattered Trash (litter_pile) -> Garbage / Solid Waste
+- Overflowing Bins & Receptacles (overflow) -> Garbage (Bin Overflow)
 """
 
 import os
@@ -25,7 +26,7 @@ import cv2
 import numpy as np
 import torch
 from torchvision import models
-from PIL import Image
+from PIL import Image, ImageOps
 import joblib
 
 # Register alias in sys.modules so joblib unpickling succeeds whether loaded as 'ml_classifier' or 'backend.ml_classifier'
@@ -36,96 +37,101 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.decomposition import PCA
 from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import classification_report, accuracy_score
+from sklearn.metrics import accuracy_score
 
 MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
 PIPELINE_PATH = os.path.join(MODEL_DIR, "waste_ml_pipeline.joblib")
 
-# Ground truth annotations for the 46 training images
+# Respective dataset directory -> default class mapping
+DATASET_FOLDER_CLASS = {
+    "garbage": "litter_pile",
+    "waterlogging": "waterlogging",
+    "drainage_problem": "blocked_drain",
+    "clean_areas": "bin_empty",
+}
+
+# Ground truth annotations organized by respective dataset directory (73 verified unique samples)
 TRAINING_LABELS = {
-    # 1. Solid Waste / Litter / Overflow
-    "660_3.jpg": "overflow",
-    "WhatsApp Image 2026-10-15 at 14.13.50.jpeg": "litter_pile",
-    "WhatsApp Image 2026-10-15 at 14.13.51.jpeg": "litter_pile",
-    "WhatsApp Image 2026-10-15 at 14.13.56.jpeg": "litter_pile",
-    "WhatsApp Image 2026-10-15 at 14.13.57.jpeg": "litter_pile",
-    "WhatsApp Image 2026-10-15 at 14.14.51.jpeg": "litter_pile",
-    "WhatsApp Image 2026-10-15 at 14.14.58.jpeg": "litter_pile",
-    "WhatsApp Image 2026-10-15 at 14.14.59.jpeg": "litter_pile",
-    "WhatsApp Image 2026-10-15 at 14.15.02.jpeg": "litter_pile",
-    "WhatsApp Image 2026-10-15 at 14.15.09.jpeg": "litter_pile",
-    "e.jpeg": "overflow",
-    "garbage-2729608_1280.jpg": "overflow",
-    "image4_233cbd8a59.jpg": "overflow",
-    "images (19).jpeg": "overflow",
-    "images (23).jpeg": "overflow",
-    "images (1) 2.jpeg": "litter_pile",
-    "images (1).jpeg": "litter_pile",
-    "images (12).jpeg": "litter_pile",
-    "images.jpeg": "litter_pile",
-    "slum_ground_litter_dump.jpg": "litter_pile",
-    "gettyimages-1497035393-612x612.jpg": "litter_pile",
-    "images (20).jpeg": "litter_pile",
-    "images (14).jpeg": "litter_pile",
-    "WhatsApp Image 2026-11-23 at 00.15.33.jpeg": "litter_pile",
-    "images (22).jpeg": "litter_pile",
-    "images (24).jpeg": "litter_pile",
-    "images (26).jpeg": "litter_pile",
-    "images (27).jpeg": "litter_pile",
-    "images (29).jpeg": "litter_pile",
-    "images (31).jpeg": "litter_pile",
-    "images (32).jpeg": "litter_pile",
-    "images (34).jpeg": "litter_pile",
+    # 1. Garbage Dataset (Solid Waste, Litter & Bin Overflow)
+    "garbage/garbage-2729608_1280.jpg": "overflow",
+    "garbage/image4_233cbd8a59.jpg": "overflow",
+    "garbage/images (23).jpeg": "overflow",
+    "garbage/WhatsApp Image 2026-11-23 at 00.15.33.jpeg": "overflow",
+    "garbage/hostel_bin_overflow_litter.jpeg": "overflow",
+    "garbage/images (3).jpeg": "litter_pile",
+    "garbage/images (14).jpeg": "litter_pile",
+    "garbage/images (20).jpeg": "litter_pile",
+    "garbage/images (22).jpeg": "litter_pile",
+    "garbage/images (24).jpeg": "litter_pile",
+    "garbage/images (26).jpeg": "litter_pile",
+    "garbage/images (27).jpeg": "litter_pile",
+    "garbage/images (29).jpeg": "litter_pile",
+    "garbage/images (31).jpeg": "litter_pile",
+    "garbage/images (32).jpeg": "litter_pile",
+    "garbage/images (34).jpeg": "litter_pile",
+    "garbage/gettyimages-1497035393-612x612.jpg": "litter_pile",
+    "garbage/urban-sanitation-in-india-past-present-and-future_1.jpg": "litter_pile",
+    "garbage/WhatsApp Image 2026-10-15 at 14.13.56.jpeg": "litter_pile",
+    "garbage/WhatsApp Image 2026-10-15 at 14.15.03.jpeg": "litter_pile",
+    "garbage/images (1) 2.jpeg": "litter_pile",
 
-    # 2. Blocked Drains, Gutters & Drainage Canals
-    "download.jpeg": "blocked_drain",
-    "images (10).jpeg": "blocked_drain",
-    "images (13).jpeg": "blocked_drain",
-    "images (3).jpeg": "blocked_drain",
-    "images (9).jpeg": "blocked_drain",
-    "urban-sanitation-in-india-past-present-and-future_1.jpg": "blocked_drain",
-    "WhatsApp Image 2026-10-15 at 14.13.58.jpeg": "blocked_drain",
-    "ditch_clogged_drain.jpg": "blocked_drain",
-    "river_ghat_canal_waste.jpg": "blocked_drain",
-    "culvert_grate_drain_blocked.jpg": "blocked_drain",
-    "civil_pipe_construction_clean.jpg": "blocked_drain",
-    "iStock-1312738739-1080x675.jpg": "blocked_drain",
-    "images (25).jpeg": "blocked_drain",
-    "images (33).jpeg": "blocked_drain",
-    "1560047-dra.webp": "blocked_drain",
+    # 2. Waterlogging Dataset (Flooded Streets, Alleys & Standing Water)
+    "waterlogging/images (9).jpeg": "waterlogging",
+    "waterlogging/images (25).jpeg": "waterlogging",
+    "waterlogging/1560047-dra.webp": "waterlogging",
+    "waterlogging/images.jpeg": "waterlogging",
+    "waterlogging/muddy_field_waterlogging.jpeg": "waterlogging",
 
-    # 3. Clean Areas, Pathways & Dustbin Infrastructure
-    "Hostel_Dormitory.jpg": "bin_empty",
-    "supermarket_store_aisle_clean.jpg": "bin_empty",
-    "clean_highway_autumn_road.jpg": "bin_empty",
-    "images (11).jpeg": "bin_empty",
-    "images (2).jpeg": "bin_empty",
-    "images (4).jpeg": "bin_empty",
-    "images (5).jpeg": "bin_empty",
-    "images (6).jpeg": "bin_empty",
-    "images (7).jpeg": "bin_empty",
-    "images (8).jpeg": "bin_empty",
-    "images (21).jpeg": "bin_empty",
-    "images (28).jpeg": "bin_empty",
-    "images (30).jpeg": "bin_empty",
-    "images (35).jpeg": "bin_empty",
-    "images (36).jpeg": "bin_empty",
-    "images (37).jpeg": "bin_empty",
-    "images (38).jpeg": "bin_empty",
-    "unnamed.jpg": "bin_empty",
-    "WhatsApp Image 2026-10-15 at 14.13.52.jpeg": "bin_empty",
-    "WhatsApp Image 2026-10-15 at 14.13.54.jpeg": "bin_empty",
-    "WhatsApp Image 2026-10-15 at 14.13.55.jpeg": "bin_empty",
-    "WhatsApp Image 2026-10-15 at 14.14.23.jpeg": "bin_empty",
-    "WhatsApp Image 2026-10-15 at 14.14.50 (1).jpeg": "bin_empty",
-    "WhatsApp Image 2026-10-15 at 14.14.50.jpeg": "bin_empty",
-    "WhatsApp Image 2026-10-15 at 14.14.52.jpeg": "bin_empty",
-    "WhatsApp Image 2026-10-15 at 14.14.53.jpeg": "bin_empty",
-    "WhatsApp Image 2026-10-15 at 14.14.54.jpeg": "bin_empty",
-    "WhatsApp Image 2026-10-15 at 14.14.55.jpeg": "bin_empty",
-    "WhatsApp Image 2026-10-15 at 14.14.57.jpeg": "bin_empty",
-    "WhatsApp Image 2026-10-15 at 14.15.03.jpeg": "bin_empty",
-    "WhatsApp Image 2026-10-15 at 14.15.04.jpeg": "bin_empty"
+    # 3. Drainage Problem Dataset (Blocked Storm Grates, Choked Canals & Clogged Drains)
+    "drainage_problem/download.jpeg": "blocked_drain",
+    "drainage_problem/images (13).jpeg": "blocked_drain",
+    "drainage_problem/ditch_clogged_drain.jpg": "blocked_drain",
+    "drainage_problem/river_ghat_canal_waste.jpg": "blocked_drain",
+    "drainage_problem/culvert_grate_drain_blocked.jpg": "blocked_drain",
+    "drainage_problem/images (12).jpeg": "blocked_drain",
+    "drainage_problem/iStock-1312738739-1080x675.jpg": "blocked_drain",
+    "drainage_problem/images (33).jpeg": "blocked_drain",
+    "drainage_problem/market_drain_clogged_16.jpeg": "blocked_drain",
+    "drainage_problem/drain_pit_garbage_17.jpeg": "blocked_drain",
+
+    # 4. Clean Areas / Parts Dataset (Corridors, Washrooms, Lawns, Roads & Sanitary Bins)
+    "clean_areas/Hostel_Dormitory.jpg": "bin_empty",
+    "clean_areas/supermarket_store_aisle_clean.jpg": "bin_empty",
+    "clean_areas/clean_highway_autumn_road.jpg": "bin_empty",
+    "clean_areas/civil_pipe_construction_clean.jpg": "bin_empty",
+    "clean_areas/images (2).jpeg": "bin_empty",
+    "clean_areas/images (4).jpeg": "bin_empty",
+    "clean_areas/images (5).jpeg": "bin_empty",
+    "clean_areas/images (6).jpeg": "bin_empty",
+    "clean_areas/images (7).jpeg": "bin_empty",
+    "clean_areas/images (8).jpeg": "bin_empty",
+    "clean_areas/images (21).jpeg": "bin_empty",
+    "clean_areas/images (28).jpeg": "bin_empty",
+    "clean_areas/images (30).jpeg": "bin_empty",
+    "clean_areas/images (35).jpeg": "bin_empty",
+    "clean_areas/images (36).jpeg": "bin_empty",
+    "clean_areas/images (37).jpeg": "bin_empty",
+    "clean_areas/images (38).jpeg": "bin_empty",
+    "clean_areas/unnamed.jpg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.50.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.51.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.52.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.54.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.55.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.58.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.23.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.50.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.50 (1).jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.51.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.52.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.53.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.54.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.55.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.57.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.58.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.59.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.15.02.jpeg": "bin_empty",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.15.04.jpeg": "bin_empty"
 }
 
 _resnet_full = None
@@ -149,17 +155,16 @@ def _get_feature_extractor():
     return _resnet_full, _resnet_weights, _resnet_transform, _resnet_pool5
 
 
-def extract_visual_features(image_path: str) -> np.ndarray:
+def extract_visual_features_from_pil(pil_img: Image.Image) -> np.ndarray:
     """
-    Extracts a composite 2100+ dimensional multi-modal feature vector from an input image:
-    - 2048-dim Deep ResNet-50 visual feature embedding
-    - 16 semantic category probability activations
-    - 24 color and chromatic distribution statistics (RGB + HSV)
-    - 16 texture, edge density and spatial clutter patch metrics
-    - 4 geometric grate & line structure metrics
+    Extracts a composite multi-modal feature vector from a PIL Image:
+    - 2048-dim L2-normalized Deep ResNet-50 visual feature embedding
+    - 22 semantic category probability activations
+    - 18 color, waterlogging & chromatic distribution statistics (RGB + HSV + puddle reflection)
+    - 8 texture, edge density and spatial clutter patch metrics
+    - 3 geometric grate & line structure metrics
     """
-    # 1. Load image
-    pil_img = Image.open(image_path).convert("RGB")
+    pil_img = pil_img.convert("RGB")
     img_w, img_h = pil_img.size
     arr = np.array(pil_img, dtype=np.float32)
 
@@ -172,9 +177,10 @@ def extract_visual_features(image_path: str) -> np.ndarray:
         try:
             batch = transform(pil_img).unsqueeze(0)
             with torch.no_grad():
-                # 2048-d pool5 vector
-                emb = pool5_extractor(batch).squeeze().cpu().numpy()
-                deep_embedding = emb.flatten()
+                # 2048-d pool5 vector (L2-normalized for stable linear/PCA margins)
+                emb = pool5_extractor(batch).squeeze().cpu().numpy().flatten()
+                norm = np.linalg.norm(emb)
+                deep_embedding = (emb / norm) if norm > 1e-8 else emb
 
                 # Probabilities
                 preds = model(batch).squeeze(0).softmax(0)
@@ -195,7 +201,7 @@ def extract_visual_features(image_path: str) -> np.ndarray:
         except Exception as e:
             print(f"[MLClassifier] Deep feature extraction warning: {e}")
 
-    # 3. Color & Chromatic Features
+    # 3. Color, Waterlogging & Chromatic Features
     bgr = cv2.cvtColor(arr.astype(np.uint8), cv2.COLOR_RGB2BGR)
     hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
 
@@ -213,6 +219,18 @@ def extract_visual_features(image_path: str) -> np.ndarray:
     dark_water_mask = (hsv[:, :, 2] < 70) & (edges == 0)
     dark_water_ratio = np.count_nonzero(dark_water_mask) / float(img_w * img_h)
 
+    # Standing water / puddle specular reflection in lower half of image
+    half_h = max(1, img_h // 2)
+    lower_hsv = hsv[half_h:, :, :]
+    lower_edges = edges[half_h:, :]
+    # Standing water reflects sky/ambient light with low saturation & smooth texture or cool/muddy sheen
+    puddle_mask = (lower_hsv[:, :, 1] < 85) & (lower_hsv[:, :, 2] > 65) & (lower_edges == 0)
+    puddle_ratio = np.count_nonzero(puddle_mask) / float(max(1, lower_hsv.shape[0] * lower_hsv.shape[1]))
+
+    # Cool blue/slate water tint in lower half (B > R)
+    lower_arr = arr[half_h:, :, :]
+    cool_water_ratio = float(np.mean(lower_arr[:, :, 2] > lower_arr[:, :, 0] + 6.0))
+
     # Channel stats (RGB & HSV means + stds)
     r_mean, r_std = float(np.mean(arr[:, :, 0])), float(np.std(arr[:, :, 0]))
     g_mean, g_std = float(np.mean(arr[:, :, 1])), float(np.std(arr[:, :, 1]))
@@ -222,8 +240,14 @@ def extract_visual_features(image_path: str) -> np.ndarray:
     s_mean, s_std = float(np.mean(hsv[:, :, 1])), float(np.std(hsv[:, :, 1]))
     v_mean, v_std = float(np.mean(hsv[:, :, 2])), float(np.std(hsv[:, :, 2]))
 
+    # Lower vs upper edge density ratio (flooded ground tends to smooth out bottom-half road texture)
+    upper_edge_d = np.count_nonzero(edges[:half_h, :]) / float(max(1, half_h * img_w))
+    lower_edge_d = np.count_nonzero(lower_edges) / float(max(1, (img_h - half_h) * img_w))
+    lower_upper_edge_ratio = lower_edge_d / max(0.01, upper_edge_d)
+
     color_feats = np.array([
         green_ratio, brown_ratio, dark_water_ratio,
+        puddle_ratio, cool_water_ratio, min(3.0, lower_upper_edge_ratio) / 3.0,
         r_mean / 255.0, r_std / 128.0,
         g_mean / 255.0, g_std / 128.0,
         b_mean / 255.0, b_std / 128.0,
@@ -238,7 +262,7 @@ def extract_visual_features(image_path: str) -> np.ndarray:
 
     # Spatial Clutter analysis (4x4 patch grid)
     rows, cols = 4, 4
-    patch_h, patch_w = img_h // rows, img_w // cols
+    patch_h, patch_w = max(1, img_h // rows), max(1, img_w // cols)
     patch_vars = []
     patch_cstds = []
     clutter_patches = 0
@@ -298,52 +322,82 @@ def extract_visual_features(image_path: str) -> np.ndarray:
     return feature_vector
 
 
+def extract_visual_features(image_path: str) -> np.ndarray:
+    """Extracts composite feature vector from an image file path."""
+    pil_img = Image.open(image_path).convert("RGB")
+    return extract_visual_features_from_pil(pil_img)
+
+
+def extract_augmented_features(image_path: str) -> list:
+    """Extracts original and horizontally-flipped feature vectors for training augmentation."""
+    pil_img = Image.open(image_path).convert("RGB")
+    orig_feats = extract_visual_features_from_pil(pil_img)
+    flipped_img = ImageOps.mirror(pil_img)
+    flip_feats = extract_visual_features_from_pil(flipped_img)
+    return [orig_feats, flip_feats]
+
+
 class WasteMLPipeline:
     """
-    Supervised Machine Learning Pipeline for Campus Waste & Civic Defect Classification.
-    Extracts deep & morphological features, performs PCA on the high-dimensional embedding,
-    and applies calibrated Random Forest + Gradient Boosting classifiers.
+    Supervised Machine Learning Pipeline for Campus Waste, Waterlogging, Drainage & Clean Areas.
+    Extracts L2-normalized ResNet-50 embeddings & morphological features, applies PCA compression,
+    and blends calibrated Logistic Regression + Random Forest + Gradient Boosting classifiers.
     """
 
-    def __init__(self):
-        self.pca = PCA(n_components=48, random_state=42)
+    def __init__(self, n_pca: int = 36):
+        self.n_pca = n_pca
+        self.pca = PCA(n_components=n_pca, random_state=42)
         self.scaler = StandardScaler()
-        self.is_waste_classifier = RandomForestClassifier(n_estimators=150, max_depth=8, class_weight='balanced', random_state=42)
-        self.category_classifier = GradientBoostingClassifier(n_estimators=100, max_depth=5, random_state=42)
-        self.classes_ = ["bin_empty", "blocked_drain", "litter_pile", "overflow"]
+        self.is_waste_lr = LogisticRegression(C=0.8, class_weight='balanced', max_iter=1000, random_state=42)
+        self.is_waste_classifier = RandomForestClassifier(n_estimators=200, max_depth=8, class_weight='balanced', random_state=42)
+        self.category_lr = LogisticRegression(C=1.0, class_weight='balanced', max_iter=1000, random_state=42)
+        self.category_rf = RandomForestClassifier(n_estimators=200, max_depth=8, class_weight='balanced', random_state=42)
+        self.category_gb = GradientBoostingClassifier(n_estimators=80, max_depth=3, learning_rate=0.08, random_state=42)
+        self.classes_ = ["bin_empty", "blocked_drain", "litter_pile", "overflow", "waterlogging"]
         self.is_fitted = False
 
     def fit(self, X_deep: np.ndarray, X_cv: np.ndarray, y: list):
         """
         Fits the pipeline on extracted features:
         - X_deep: (N, 2048) ResNet feature vectors
-        - X_cv: (N, 42) Statistical CV & semantic score features
+        - X_cv: (N, D_cv) Statistical CV, waterlogging & semantic score features
         - y: (N,) target category labels
         """
-        # PCA on deep embedding
+        n_samples = X_deep.shape[0]
+        eff_pca = min(self.n_pca, max(2, n_samples - 2), X_deep.shape[1])
+        self.pca = PCA(n_components=eff_pca, random_state=42)
+
+        # PCA on L2-normalized deep embedding
         X_pca = self.pca.fit_transform(X_deep)
 
         # Concatenate PCA features with hand-crafted CV features
         X_combined = np.hstack([X_pca, X_cv])
         X_scaled = self.scaler.fit_transform(X_combined)
 
-        # 1. Binary target: 0 for clean (bin_empty), 1 for civic issue (waste/drain)
+        # 1. Binary target: 0 for clean (bin_empty), 1 for civic issue (garbage/waterlogging/drain)
         y_binary = np.array([0 if label == "bin_empty" else 1 for label in y])
+        self.is_waste_lr.fit(X_scaled, y_binary)
         self.is_waste_classifier.fit(X_scaled, y_binary)
 
-        # 2. Multi-class target: category
-        self.category_classifier.fit(X_scaled, y)
+        # 2. Multi-class ensemble targets
+        self.category_lr.fit(X_scaled, y)
+        self.category_rf.fit(X_scaled, y)
+        self.category_gb.fit(X_scaled, y)
+        self.classes_ = list(self.category_lr.classes_)
         self.is_fitted = True
 
-        # Evaluate train accuracy
-        pred_cat = self.category_classifier.predict(X_scaled)
-        train_acc = accuracy_score(y, pred_cat)
-        print(f"[MLPipeline] Training Accuracy: {train_acc * 100:.2f}%")
+        # Evaluate blended train accuracy
+        correct = 0
+        for vec, true_lbl in zip(np.hstack([X_deep, X_cv]), y):
+            if self.predict(vec)["primaryClass"] == true_lbl:
+                correct += 1
+        train_acc = correct / max(1, len(y))
+        print(f"[MLPipeline] Blended Ensemble Training Accuracy: {train_acc * 100:.2f}%")
         return train_acc
 
     def predict(self, feature_vector: np.ndarray) -> dict:
         """
-        Performs inference on a single 2100+ dimensional feature vector.
+        Performs inference on a single 2099-dimensional feature vector.
         """
         if not self.is_fitted:
             raise RuntimeError("Pipeline has not been trained yet.")
@@ -356,54 +410,66 @@ class WasteMLPipeline:
         combined = np.hstack([deep_pca, cv_feat])
         scaled = self.scaler.transform(combined)
 
-        # Binary prediction (is waste/issue detected)
-        is_waste_prob = self.is_waste_classifier.predict_proba(scaled)[0]
-        p_clean_binary = float(is_waste_prob[0])
-        p_waste_binary = float(is_waste_prob[1]) if len(is_waste_prob) > 1 else 1.0 - p_clean_binary
+        # Binary prediction (is issue detected)
+        rf_bin = self.is_waste_classifier.predict_proba(scaled)[0]
+        if hasattr(self, "is_waste_lr"):
+            lr_bin = self.is_waste_lr.predict_proba(scaled)[0]
+            p_clean_binary = 0.55 * float(lr_bin[0]) + 0.45 * float(rf_bin[0])
+            p_waste_binary = 1.0 - p_clean_binary
+        else:
+            p_clean_binary = float(rf_bin[0])
+            p_waste_binary = float(rf_bin[1]) if len(rf_bin) > 1 else 1.0 - p_clean_binary
 
-        # Category prediction
-        cat_probs = self.category_classifier.predict_proba(scaled)[0]
-        cat_classes = list(self.category_classifier.classes_)
-        prob_dict = {str(cat_classes[i]): float(cat_probs[i]) for i in range(len(cat_classes))}
+        # Multi-class probability blend (50% LogisticRegression + 25% RandomForest + 25% GradientBoosting)
+        lr_probs = self.category_lr.predict_proba(scaled)[0]
+        rf_probs = self.category_rf.predict_proba(scaled)[0]
+        gb_probs = self.category_gb.predict_proba(scaled)[0]
 
-        waste_classes = ["blocked_drain", "litter_pile", "overflow"]
-        p_cat_waste = sum(prob_dict.get(c, 0.0) for c in waste_classes)
+        cat_classes = list(self.category_lr.classes_)
+        prob_dict = {}
+        for i, cls_name in enumerate(cat_classes):
+            p_blend = 0.50 * float(lr_probs[i]) + 0.25 * float(rf_probs[i]) + 0.25 * float(gb_probs[i])
+            prob_dict[str(cls_name)] = p_blend
+
+        issue_classes = [c for c in cat_classes if c != "bin_empty"]
+        p_cat_issue = sum(prob_dict.get(c, 0.0) for c in issue_classes)
         p_cat_clean = prob_dict.get("bin_empty", 0.0)
 
-        # Standard calibrated decision:
-        # Combined score weighting: 70% multiclass gradient boosting + 30% binary forest
-        combined_clean = 0.70 * p_cat_clean + 0.30 * p_clean_binary
-        combined_waste = 0.70 * p_cat_waste + 0.30 * p_waste_binary
+        combined_clean = 0.65 * p_cat_clean + 0.35 * p_clean_binary
+        combined_issue = 0.65 * p_cat_issue + 0.35 * p_waste_binary
 
-        if p_cat_clean >= 0.50 or combined_clean > combined_waste:
-            is_waste = False
+        if p_cat_clean >= 0.50 or combined_clean >= combined_issue:
+            is_issue = False
             predicted_cat = "bin_empty"
             confidence = max(p_cat_clean, combined_clean)
         else:
-            is_waste = True
-            best_waste_cat = max(waste_classes, key=lambda c: prob_dict.get(c, 0.0))
-            predicted_cat = best_waste_cat
-            confidence = max(prob_dict.get(best_waste_cat, 0.5), combined_waste)
+            is_issue = True
+            best_issue_cat = max(issue_classes, key=lambda c: prob_dict.get(c, 0.0))
+            predicted_cat = best_issue_cat
+            confidence = max(prob_dict.get(best_issue_cat, 0.5), combined_issue)
 
         if predicted_cat == "bin_empty":
-            is_waste = False
+            is_issue = False
             class_label = "Sanitary Clean Environment / Dustbin"
+        elif predicted_cat == "waterlogging":
+            is_issue = True
+            class_label = "Campus Waterlogging / Standing Water"
         elif predicted_cat == "blocked_drain":
-            is_waste = True
-            class_label = "Blocked Storm Drain / Drainage Canal Waste"
+            is_issue = True
+            class_label = "Blocked Storm Drain / Drainage Problem"
         elif predicted_cat == "overflow":
-            is_waste = True
+            is_issue = True
             class_label = "Bin Overflow / Uncontained Waste"
         else:
-            is_waste = True
+            is_issue = True
             class_label = "Municipal Litter Pile / Solid Waste"
 
         return {
-            "isGarbageDetected": is_waste,
+            "isGarbageDetected": is_issue,
             "primaryClass": predicted_cat,
             "classLabel": class_label,
             "confidence": round(confidence, 2),
-            "probabilities": {str(cat_classes[i]): round(float(cat_probs[i]), 3) for i in range(len(cat_classes))}
+            "probabilities": {k: round(float(v), 3) for k, v in prob_dict.items()}
         }
 
     def save(self, file_path: str = PIPELINE_PATH):

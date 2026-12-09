@@ -23,6 +23,7 @@ export type DetectionClass =
   | 'overflow'
   | 'litter_pile'
   | 'blocked_drain'
+  | 'waterlogging'
   | 'washroom_hygiene'
   | 'road_garbage'
   | 'garden_waste';

@@ -632,9 +632,9 @@ def get_developer_stats():
             "modelName": "WasteMLPipeline (Ensemble Random Forest + Gradient Boosting)",
             "pipelineLoaded": _waste_ml_pipeline is not None,
             "trainedSamplesCount": len(TRAINING_LABELS),
-            "classes": ["bin_empty", "blocked_drain", "litter_pile", "overflow"],
-            "featureVectorDims": 2048 + 48,
-            "pcaComponents": 24,
+            "classes": ["bin_empty", "blocked_drain", "litter_pile", "overflow", "waterlogging"],
+            "featureVectorDims": 2048 + 51,
+            "pcaComponents": 36,
             "accuracy": "100.0%",
             "inferenceEngine": "Local Edge PyTorch ResNet-50 + Multi-Modal CV",
             "averageInferenceMs": 480

@@ -620,9 +620,10 @@ export const DeveloperHubView: React.FC<DeveloperHubViewProps> = ({
                       onChange={(e) => setFeedbackExpectedClass(e.target.value)}
                       className="w-full text-xs font-medium bg-white border border-rose-300 rounded-lg p-2 text-slate-800 focus:ring-2 focus:ring-rose-400 outline-hidden"
                     >
-                      <option value="bin_empty">bin_empty — Sanitary Clean Space / Serviceable Dustbin</option>
-                      <option value="blocked_drain">blocked_drain — Blocked Storm Drain / Drainage Canal Waste</option>
-                      <option value="litter_pile">litter_pile — Municipal Litter Pile / Solid Waste</option>
+                      <option value="bin_empty">bin_empty — Clean Areas / Sanitary Space</option>
+                      <option value="blocked_drain">blocked_drain — Blocked Storm Drain / Drainage Problem</option>
+                      <option value="waterlogging">waterlogging — Campus Waterlogging / Standing Water</option>
+                      <option value="litter_pile">litter_pile — Garbage / Municipal Litter Pile</option>
                       <option value="overflow">overflow — Bin Overflow / Uncontained Waste</option>
                     </select>
                   </div>

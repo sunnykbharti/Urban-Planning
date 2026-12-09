@@ -165,6 +165,7 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
       if (anyGarbage) {
         const hasDrain = allDets.some(d => 
           d.primaryClass === 'blocked_drain' || 
+          d.primaryClass === 'waterlogging' ||
           (d.classLabel && (
             d.classLabel.toLowerCase().includes('drain') || 
             d.classLabel.toLowerCase().includes('water') || 
