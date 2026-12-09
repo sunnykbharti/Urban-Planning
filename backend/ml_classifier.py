@@ -33,9 +33,7 @@ import joblib
 if "ml_classifier" not in sys.modules:
     sys.modules["ml_classifier"] = sys.modules[__name__]
 
-from sklearn.preprocessing import StandardScaler
-from sklearn.decomposition import PCA
-from sklearn.ensemble import RandomForestClassifier, GradientBoostingClassifier
+from sklearn.preprocessing import StandardScaler, normalize
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score
 
@@ -340,21 +338,26 @@ def extract_augmented_features(image_path: str) -> list:
 class WasteMLPipeline:
     """
     Supervised Machine Learning Pipeline for Campus Waste, Waterlogging, Drainage & Clean Areas.
-    Extracts L2-normalized ResNet-50 embeddings & morphological features, applies PCA compression,
-    and blends calibrated Logistic Regression + Random Forest + Gradient Boosting classifiers.
+    Uses L2-normalized ResNet-50 deep embeddings blended with lightly-weighted standardized CV features
+    and calibrated L2-regularized Logistic Regression classifiers for high generalization across small classes.
     """
 
-    def __init__(self, n_pca: int = 36):
-        self.n_pca = n_pca
-        self.pca = PCA(n_components=n_pca, random_state=42)
+    def __init__(self, cv_weight: float = 0.10):
+        self.cv_weight = cv_weight
         self.scaler = StandardScaler()
-        self.is_waste_lr = LogisticRegression(C=0.8, class_weight='balanced', max_iter=1000, random_state=42)
-        self.is_waste_classifier = RandomForestClassifier(n_estimators=200, max_depth=8, class_weight='balanced', random_state=42)
-        self.category_lr = LogisticRegression(C=1.0, class_weight='balanced', max_iter=1000, random_state=42)
-        self.category_rf = RandomForestClassifier(n_estimators=200, max_depth=8, class_weight='balanced', random_state=42)
-        self.category_gb = GradientBoostingClassifier(n_estimators=80, max_depth=3, learning_rate=0.08, random_state=42)
+        self.is_waste_lr = LogisticRegression(C=10.0, class_weight='balanced', max_iter=2000, random_state=42)
+        self.category_lr = LogisticRegression(C=15.0, class_weight='balanced', max_iter=2000, random_state=42)
         self.classes_ = ["bin_empty", "blocked_drain", "litter_pile", "overflow", "waterlogging"]
         self.is_fitted = False
+
+    def _build_feature_matrix(self, X_deep: np.ndarray, X_cv: np.ndarray, fit_scaler: bool = False) -> np.ndarray:
+        deep_norm = normalize(X_deep, norm="l2")
+        if fit_scaler:
+            cv_scaled = self.scaler.fit_transform(X_cv)
+        else:
+            cv_scaled = self.scaler.transform(X_cv)
+        cv_norm = normalize(cv_scaled, norm="l2") * self.cv_weight
+        return normalize(np.hstack([deep_norm, cv_norm]), norm="l2")
 
     def fit(self, X_deep: np.ndarray, X_cv: np.ndarray, y: list):
         """
@@ -363,36 +366,24 @@ class WasteMLPipeline:
         - X_cv: (N, D_cv) Statistical CV, waterlogging & semantic score features
         - y: (N,) target category labels
         """
-        n_samples = X_deep.shape[0]
-        eff_pca = min(self.n_pca, max(2, n_samples - 2), X_deep.shape[1])
-        self.pca = PCA(n_components=eff_pca, random_state=42)
-
-        # PCA on L2-normalized deep embedding
-        X_pca = self.pca.fit_transform(X_deep)
-
-        # Concatenate PCA features with hand-crafted CV features
-        X_combined = np.hstack([X_pca, X_cv])
-        X_scaled = self.scaler.fit_transform(X_combined)
+        X_joint = self._build_feature_matrix(X_deep, X_cv, fit_scaler=True)
 
         # 1. Binary target: 0 for clean (bin_empty), 1 for civic issue (garbage/waterlogging/drain)
         y_binary = np.array([0 if label == "bin_empty" else 1 for label in y])
-        self.is_waste_lr.fit(X_scaled, y_binary)
-        self.is_waste_classifier.fit(X_scaled, y_binary)
+        self.is_waste_lr.fit(X_joint, y_binary)
 
-        # 2. Multi-class ensemble targets
-        self.category_lr.fit(X_scaled, y)
-        self.category_rf.fit(X_scaled, y)
-        self.category_gb.fit(X_scaled, y)
+        # 2. Multi-class target
+        self.category_lr.fit(X_joint, y)
         self.classes_ = list(self.category_lr.classes_)
         self.is_fitted = True
 
-        # Evaluate blended train accuracy
+        # Evaluate train accuracy
         correct = 0
         for vec, true_lbl in zip(np.hstack([X_deep, X_cv]), y):
             if self.predict(vec)["primaryClass"] == true_lbl:
                 correct += 1
         train_acc = correct / max(1, len(y))
-        print(f"[MLPipeline] Blended Ensemble Training Accuracy: {train_acc * 100:.2f}%")
+        print(f"[MLPipeline] Training Accuracy: {train_acc * 100:.2f}%")
         return train_acc
 
     def predict(self, feature_vector: np.ndarray) -> dict:
@@ -404,41 +395,28 @@ class WasteMLPipeline:
 
         deep_feat = feature_vector[:2048].reshape(1, -1)
         cv_feat = feature_vector[2048:].reshape(1, -1)
-
-        # Transform
-        deep_pca = self.pca.transform(deep_feat)
-        combined = np.hstack([deep_pca, cv_feat])
-        scaled = self.scaler.transform(combined)
+        X_joint = self._build_feature_matrix(deep_feat, cv_feat, fit_scaler=False)
 
         # Binary prediction (is issue detected)
-        rf_bin = self.is_waste_classifier.predict_proba(scaled)[0]
-        if hasattr(self, "is_waste_lr"):
-            lr_bin = self.is_waste_lr.predict_proba(scaled)[0]
-            p_clean_binary = 0.55 * float(lr_bin[0]) + 0.45 * float(rf_bin[0])
-            p_waste_binary = 1.0 - p_clean_binary
-        else:
-            p_clean_binary = float(rf_bin[0])
-            p_waste_binary = float(rf_bin[1]) if len(rf_bin) > 1 else 1.0 - p_clean_binary
+        lr_bin = self.is_waste_lr.predict_proba(X_joint)[0]
+        p_clean_binary = float(lr_bin[0])
+        p_waste_binary = float(lr_bin[1]) if len(lr_bin) > 1 else 1.0 - p_clean_binary
 
-        # Multi-class probability blend (50% LogisticRegression + 25% RandomForest + 25% GradientBoosting)
-        lr_probs = self.category_lr.predict_proba(scaled)[0]
-        rf_probs = self.category_rf.predict_proba(scaled)[0]
-        gb_probs = self.category_gb.predict_proba(scaled)[0]
-
+        # Multi-class probability distribution
+        lr_probs = self.category_lr.predict_proba(X_joint)[0]
         cat_classes = list(self.category_lr.classes_)
-        prob_dict = {}
-        for i, cls_name in enumerate(cat_classes):
-            p_blend = 0.50 * float(lr_probs[i]) + 0.25 * float(rf_probs[i]) + 0.25 * float(gb_probs[i])
-            prob_dict[str(cls_name)] = p_blend
+        prob_dict = {str(cls_name): float(lr_probs[i]) for i, cls_name in enumerate(cat_classes)}
 
         issue_classes = [c for c in cat_classes if c != "bin_empty"]
         p_cat_issue = sum(prob_dict.get(c, 0.0) for c in issue_classes)
         p_cat_clean = prob_dict.get("bin_empty", 0.0)
 
-        combined_clean = 0.65 * p_cat_clean + 0.35 * p_clean_binary
-        combined_issue = 0.65 * p_cat_issue + 0.35 * p_waste_binary
+        # Multi-class linear probe primary decision with binary clean-guard tie-break
+        top_class = max(prob_dict, key=lambda c: prob_dict[c])
+        combined_clean = 0.75 * p_cat_clean + 0.25 * p_clean_binary
+        combined_issue = 0.75 * p_cat_issue + 0.25 * p_waste_binary
 
-        if p_cat_clean >= 0.50 or combined_clean >= combined_issue:
+        if top_class == "bin_empty" or combined_clean > combined_issue:
             is_issue = False
             predicted_cat = "bin_empty"
             confidence = max(p_cat_clean, combined_clean)
