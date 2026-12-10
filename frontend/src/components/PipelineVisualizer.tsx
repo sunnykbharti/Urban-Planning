@@ -226,12 +226,11 @@ export const PipelineVisualizer: React.FC = () => {
               onChange={(e) => setSelectedClass(e.target.value as DetectionClass)}
               className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
             >
-              <option value="overflow">overflow (Spilling bin, Critical)</option>
-              <option value="blocked_drain">blocked_drain (Storm drain clog, Emergency)</option>
-              <option value="litter_pile">litter_pile (Uncontained waste scattering)</option>
-              <option value="bin_full">bin_full (100% capacity receptacle)</option>
-              <option value="bin_partial">bin_partial (50% routine audit)</option>
-              <option value="bin_empty">bin_empty (Sanitary / clear)</option>
+              <option value="overflow">overflow (Bin Overflow)</option>
+              <option value="blocked_drain">blocked_drain (Drainage)</option>
+              <option value="waterlogging">waterlogging (Waterlogging)</option>
+              <option value="litter_pile">litter_pile (Garbage)</option>
+              <option value="bin_empty">bin_empty (Clean Areas)</option>
             </select>
           </div>
 

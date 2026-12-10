@@ -136,6 +136,12 @@ SLA_RULES: Dict[str, Dict[str, Any]] = {
         "priorityLevel": 1,
         "description": "Blocked storm drain posing imminent waterlogging and vector-borne disease risk. Rapid desilting needed."
     },
+    "waterlogging": {
+        "severity": "HIGH",
+        "slaMinutes": 45,
+        "priorityLevel": 1,
+        "description": "Standing surface water / flooded pathway requiring pumping and drainage clearance."
+    },
     "litter_pile": {
         "severity": "MEDIUM",
         "slaMinutes": 120,

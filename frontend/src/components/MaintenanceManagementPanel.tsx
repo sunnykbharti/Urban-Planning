@@ -166,13 +166,11 @@ export const MaintenanceManagementPanel: React.FC<MaintenanceManagementPanelProp
                         className="w-full p-1.5 border border-[#c3c6d1] rounded bg-[#f0f3ff] text-xs outline-none"
                       >
                         <option value="all">All Categories</option>
-                        <option value="infrastructure">Infrastructure</option>
-                        <option value="plumbing">Plumbing</option>
-                        <option value="electrical">Electrical</option>
-                        <option value="waterlogging">Waterlogging</option>
-                        <option value="safety">Safety</option>
-                        <option value="garbage">Garbage</option>
-                        <option value="hvac">HVAC</option>
+                        <option value="litter_pile">Garbage (litter_pile)</option>
+                        <option value="overflow">Bin Overflow (overflow)</option>
+                        <option value="blocked_drain">Drainage (blocked_drain)</option>
+                        <option value="waterlogging">Waterlogging (waterlogging)</option>
+                        <option value="bin_empty">Clean Areas (bin_empty)</option>
                       </select>
                     </div>
                   </div>

@@ -3,30 +3,18 @@ export type ReportSeverity = 'normal' | 'urgent' | 'low' | 'medium' | 'high' | '
 export type ReportStatus = 'pending' | 'in_progress' | 'resolved' | 'dispatched';
 
 export type ReportCategory = 
-  | 'garbage'
+  | 'bin_empty'
+  | 'litter_pile'
   | 'overflow'
-  | 'washroom'
-  | 'waterlogging'
-  | 'road_garbage'
-  | 'garden_waste'
-  | 'infrastructure'
-  | 'electrical'
-  | 'safety'
-  | 'plumbing'
-  | 'hvac'
-  | 'other';
+  | 'blocked_drain'
+  | 'waterlogging';
 
 export type DetectionClass =
   | 'bin_empty'
-  | 'bin_partial'
-  | 'bin_full'
-  | 'overflow'
   | 'litter_pile'
+  | 'overflow'
   | 'blocked_drain'
-  | 'waterlogging'
-  | 'washroom_hygiene'
-  | 'road_garbage'
-  | 'garden_waste';
+  | 'waterlogging';
 
 export type SensorSourceType =
   | 'DRONE_SWEEP'

@@ -359,7 +359,7 @@ export const OperatorDashboard: React.FC<OperatorDashboardProps> = ({
                   </div>
 
                   {/* Detected Waste Payload if applicable */}
-                  {((report.estimatedAmountKg || report.estimatedAmount?.weightKg) || report.category === 'garbage') && (
+                  {((report.estimatedAmountKg || report.estimatedAmount?.weightKg) || report.category === 'litter_pile' || report.category === 'overflow') && (
                     <div className="mt-2.5 px-2.5 py-1 rounded bg-emerald-50 border border-emerald-200 text-emerald-900 flex items-center justify-between text-[11px] font-semibold">
                       <span className="flex items-center gap-1">
                         <Scale className="w-3.5 h-3.5 text-emerald-600" />

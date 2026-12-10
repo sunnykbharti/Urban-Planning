@@ -40,7 +40,7 @@ export const LiveFeedView: React.FC<LiveFeedViewProps> = ({
 
   const filtered = reports.filter(r => {
     if (categoryFilter === 'all') return true;
-    return r.category === categoryFilter;
+    return r.category === categoryFilter || r.detectionClass === categoryFilter;
   });
 
   return (
@@ -72,17 +72,24 @@ export const LiveFeedView: React.FC<LiveFeedViewProps> = ({
 
       {/* Filter Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1">
-        {['all', 'overflow', 'blocked_drain', 'litter_pile', 'infrastructure', 'plumbing', 'electrical'].map((cat) => (
+        {[
+          { id: 'all', label: 'All Live Reports' },
+          { id: 'litter_pile', label: 'Garbage' },
+          { id: 'overflow', label: 'Bin Overflow' },
+          { id: 'blocked_drain', label: 'Drainage' },
+          { id: 'waterlogging', label: 'Waterlogging' },
+          { id: 'bin_empty', label: 'Clean Areas' }
+        ].map((cat) => (
           <button
-            key={cat}
-            onClick={() => setCategoryFilter(cat)}
+            key={cat.id}
+            onClick={() => setCategoryFilter(cat.id)}
             className={`px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-colors whitespace-nowrap ${
-              categoryFilter === cat
+              categoryFilter === cat.id
                 ? 'bg-[#001e40] text-white'
                 : 'bg-white border border-[#c3c6d1] text-[#43474f] hover:bg-[#dee8ff]'
             }`}
           >
-            {cat === 'all' ? 'All Live Reports' : cat.replace('_', ' ')}
+            {cat.label}
           </button>
         ))}
       </div>

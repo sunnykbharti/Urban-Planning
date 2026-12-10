@@ -381,27 +381,27 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
               </h3>
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                  <div className="text-slate-500 font-semibold">Garbage Overflows</div>
+                  <div className="text-slate-500 font-semibold">Garbage (Litter Pile)</div>
                   <div className="text-xl font-black text-slate-900 mt-1">
-                    {reports.filter(r => r.category === 'overflow' || r.category === 'garbage').length}
+                    {reports.filter(r => r.category === 'litter_pile').length}
                   </div>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                  <div className="text-slate-500 font-semibold">Waterlogging &amp; Drains</div>
+                  <div className="text-slate-500 font-semibold">Bin Overflows</div>
+                  <div className="text-xl font-black text-slate-900 mt-1">
+                    {reports.filter(r => r.category === 'overflow').length}
+                  </div>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                  <div className="text-slate-500 font-semibold">Drainage Problems</div>
+                  <div className="text-xl font-black text-slate-900 mt-1">
+                    {reports.filter(r => r.category === 'blocked_drain').length}
+                  </div>
+                </div>
+                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                  <div className="text-slate-500 font-semibold">Waterlogging</div>
                   <div className="text-xl font-black text-slate-900 mt-1">
                     {reports.filter(r => r.category === 'waterlogging').length}
-                  </div>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                  <div className="text-slate-500 font-semibold">Microclimate / Heat</div>
-                  <div className="text-xl font-black text-slate-900 mt-1">
-                    {reports.filter(r => r.category === 'heat_hotspot').length}
-                  </div>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                  <div className="text-slate-500 font-semibold">Infrastructure / Other</div>
-                  <div className="text-xl font-black text-slate-900 mt-1">
-                    {reports.filter(r => r.category === 'infrastructure' || r.category === 'greenery').length}
                   </div>
                 </div>
               </div>

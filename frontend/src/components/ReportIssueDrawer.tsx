@@ -24,13 +24,9 @@ import {
   RotateCcw,
   Info,
   Droplet,
-  Zap,
-  Hammer,
   Ban,
   AlertCircle,
-  Bath,
-  Leaf,
-  Truck
+  Waves
 } from 'lucide-react';
 import { ReportCategory, ReportSeverity, MaintenanceReport, GarbageDetectionResult, BoundingBox } from '../types';
 import { samplePhotos } from '../data/mockData';
@@ -84,8 +80,8 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
   const hasAnalyzedPhotos = photoUrls.length > 0 && allDetectionsList.length > 0;
   const anyGarbageDetected = allDetectionsList.some(d => d.isGarbageDetected);
   const isCleanArea = hasAnalyzedPhotos && !anyGarbageDetected;
-  // If clean area is detected by AI, require the user to explicitly select an issue category to proceed
-  const isSubmissionBlocked = isCleanArea && !category;
+  // If clean area is detected or selected, require one of the 4 actionable issue categories to submit a dispatch
+  const isSubmissionBlocked = (isCleanArea && !category) || category === 'bin_empty';
   const hasPhotoEvidence = photoUrls.length > 0 || Boolean(photoUrl);
 
   if (!isOpen) return null;
@@ -161,38 +157,18 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
       const allUnwanted = Array.from(new Set(allDets.flatMap(d => d.unwantedObjects || [])));
       const totalWeight = Math.round(allDets.reduce((acc: number, d: GarbageDetectionResult) => acc + (d.estimatedAmount?.weightKg || 0), 0) * 10) / 10;
 
-      // Form fields: accurately auto-select detected category
+      // Form fields: accurately auto-select detected category (strictly restricted to the 5 classes)
       if (anyGarbage) {
-        const hasDrain = allDets.some(d => 
-          d.primaryClass === 'blocked_drain' || 
-          d.primaryClass === 'waterlogging' ||
-          (d.classLabel && (
-            d.classLabel.toLowerCase().includes('drain') || 
-            d.classLabel.toLowerCase().includes('water') || 
-            d.classLabel.toLowerCase().includes('clog') ||
-            d.classLabel.toLowerCase().includes('canal')
-          ))
-        );
-        const hasWashroom = allDets.some(d => 
-          d.primaryClass === 'washroom_hygiene' ||
-          (d.classLabel && (
-            d.classLabel.toLowerCase().includes('washroom') ||
-            d.classLabel.toLowerCase().includes('toilet') ||
-            d.classLabel.toLowerCase().includes('restroom')
-          ))
-        );
+        const hasDrain = allDets.some(d => d.primaryClass === 'blocked_drain');
+        const hasWaterlogging = allDets.some(d => d.primaryClass === 'waterlogging');
         const hasOverflow = allDets.some(d => d.primaryClass === 'overflow');
-        const hasRoadGarbage = allDets.some(d => d.primaryClass === 'road_garbage');
-        const hasGarden = allDets.some(d => d.primaryClass === 'garden_waste');
 
-        if (hasDrain) setCategory('waterlogging');
-        else if (hasWashroom) setCategory('washroom');
+        if (hasDrain) setCategory('blocked_drain');
+        else if (hasWaterlogging) setCategory('waterlogging');
         else if (hasOverflow) setCategory('overflow');
-        else if (hasRoadGarbage) setCategory('road_garbage');
-        else if (hasGarden) setCategory('garden_waste');
-        else setCategory(suggestedCategory || 'garbage');
+        else setCategory(suggestedCategory || 'litter_pile');
       } else {
-        setCategory('');
+        setCategory('bin_empty');
       }
     } catch (err) {
       console.error('Failed to process batch image upload:', err);
@@ -613,16 +589,13 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
                 <label className="block text-xs font-bold text-slate-700 mb-1">
                   3. Issue Category
                 </label>
-                <div className="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto p-0.5">
+                <div className="grid grid-cols-2 gap-2 p-0.5">
                   {[
-                    { id: 'garbage', label: 'Solid Waste / Litter', icon: Trash2, color: 'text-emerald-700 bg-emerald-50 border-emerald-300' },
-                    { id: 'overflow', label: 'Dustbin Overflow', icon: Trash2, color: 'text-rose-700 bg-rose-50 border-rose-300' },
-                    { id: 'washroom', label: 'Washroom Hygiene', icon: Bath, color: 'text-cyan-700 bg-cyan-50 border-cyan-300' },
-                    { id: 'waterlogging', label: 'Drain / Sewer Clog', icon: Droplet, color: 'text-blue-700 bg-blue-50 border-blue-300' },
-                    { id: 'road_garbage', label: 'Roadside Waste', icon: Truck, color: 'text-orange-700 bg-orange-50 border-orange-300' },
-                    { id: 'garden_waste', label: 'Garden & Leaf Waste', icon: Leaf, color: 'text-lime-700 bg-lime-50 border-lime-300' },
-                    { id: 'infrastructure', label: 'Civil / Pathway Repair', icon: Hammer, color: 'text-purple-700 bg-purple-50 border-purple-300' },
-                    { id: 'electrical', label: 'Electrical Hazard', icon: Zap, color: 'text-amber-700 bg-amber-50 border-amber-300' }
+                    { id: 'litter_pile', label: 'Garbage', icon: Trash2, color: 'text-emerald-700 bg-emerald-50 border-emerald-300' },
+                    { id: 'overflow', label: 'Bin Overflow', icon: Trash2, color: 'text-rose-700 bg-rose-50 border-rose-300' },
+                    { id: 'blocked_drain', label: 'Drainage', icon: Droplet, color: 'text-indigo-700 bg-indigo-50 border-indigo-300' },
+                    { id: 'waterlogging', label: 'Waterlogging', icon: Waves, color: 'text-blue-700 bg-blue-50 border-blue-300' },
+                    { id: 'bin_empty', label: 'Clean Areas', icon: ShieldCheck, color: 'text-slate-700 bg-slate-100 border-slate-300' }
                   ].map((cat) => {
                     const Icon = cat.icon;
                     const isSelected = category === cat.id;
@@ -673,17 +646,17 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
               </div>
 
               {/* AI Guidance notice when no surface litter is auto-detected */}
-              {isCleanArea && (
+              {(isCleanArea || category === 'bin_empty') && (
                 <div className="p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-950 flex items-start gap-2.5">
                   <Info className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                   <div className="leading-relaxed text-[11px]">
                     <span className="font-semibold text-amber-950 block">
-                      {category ? 'Manual Category Confirmed' : 'AI Screening: No uncontained litter auto-detected'}
+                      {category && category !== 'bin_empty' ? 'Manual Category Confirmed' : 'Clean Areas Verified — No Hazard Detected'}
                     </span>
                     <span>
-                      {category 
+                      {category && category !== 'bin_empty'
                         ? `You classified this as "${category.replace('_', ' ')}". Housekeeping & maintenance crew will inspect according to your category selection.`
-                        : 'Computer vision did not detect surface litter in this photo. If reporting a drain clog, civil/pipe repair, or electrical hazard, select the category above to continue.'}
+                        : 'Work orders are disabled for Clean Areas (bin_empty). Select Garbage, Bin Overflow, Drainage, or Waterlogging above to lodge an issue.'}
                     </span>
                   </div>
                 </div>

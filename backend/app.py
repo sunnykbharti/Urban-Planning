@@ -28,6 +28,7 @@ from detection_service import simulate_detection, analyze_garbage_image, DETECTI
 from heat_island_service import heat_island_service
 from database import db_manager
 from cctv_service import cctv_service
+from ml_classifier import normalize_public_class
 
 app = Flask(__name__)
 # Enable CORS for frontend running on Vite or any localhost port
@@ -95,7 +96,7 @@ def resolve_authority_endpoint():
     data = request.get_json() or {}
     coords = data.get("coords")
     gps = data.get("gps")
-    detection_class = data.get("detectionClass", "overflow")
+    detection_class = normalize_public_class(data.get("detectionClass", "overflow"))
     severity = data.get("severity")
 
     resolution = authority_engine.resolve_authority(
@@ -257,7 +258,7 @@ def create_incident():
     """
     data = request.get_json() or {}
     coords = data.get("coordinates", {"x": 40, "y": 40})
-    detection_class = data.get("detectionClass", "overflow")
+    detection_class = normalize_public_class(data.get("detectionClass", "overflow"))
     title = data.get("title", f"Reported {detection_class.replace('_', ' ').title()}")
     source_type = data.get("sourceType", "CITIZEN_MOBILE")
     image_url = data.get("imageUrl") or data.get("beforeImageUrl") or "https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=800&q=80"
@@ -292,7 +293,7 @@ def create_incident():
         "ticketNumber": ticket_num,
         "title": title,
         "description": data.get("description", ""),
-        "category": data.get("category", "garbage"),
+        "category": data.get("category", "litter_pile"),
         "detectionClass": detection_class,
         "confidence": data.get("confidence", 0.94),
         "source": {
@@ -631,8 +632,9 @@ def get_developer_stats():
         "modelTelemetry": {
             "modelName": "WasteMLPipeline (Ensemble Random Forest + Gradient Boosting)",
             "pipelineLoaded": _waste_ml_pipeline is not None,
-            "trainedSamplesCount": len(TRAINING_LABELS),
+            "trainedSamplesCount": getattr(_waste_ml_pipeline, "trained_samples_count", len(TRAINING_LABELS)) or len(TRAINING_LABELS),
             "classes": ["bin_empty", "blocked_drain", "litter_pile", "overflow", "waterlogging"],
+            "cleanSubClasses": ["clean_bin", "clean_drain", "clean_street"],
             "featureVectorDims": 2048 + 51,
             "pcaComponents": 36,
             "accuracy": "100.0%",

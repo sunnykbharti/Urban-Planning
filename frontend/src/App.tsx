@@ -55,7 +55,7 @@ import {
 import { CheckCircle2, AlertTriangle, Info, Server, Flame, X } from 'lucide-react';
 import { Footer } from './components/Footer';
 
-const SEED_DATA_VERSION = 'v3.2';
+const SEED_DATA_VERSION = 'v3.4';
 
 // Check if seed version is up to date, otherwise initialize fresh seeded data
 if (typeof window !== 'undefined') {
@@ -365,7 +365,7 @@ export default function App() {
         description: newReport.description,
         category: newReport.category,
         coordinates: newReport.coordinates,
-        detectionClass: newReport.detectionClass || (newReport.category === 'waterlogging' ? 'blocked_drain' : 'overflow'),
+        detectionClass: newReport.detectionClass || newReport.category || 'litter_pile',
         severity: newReport.severity,
         imageUrl: newReport.imageUrl,
         beforeImageUrl: newReport.imageUrl,

@@ -20,6 +20,7 @@ Trained with supervised multi-class and binary ensemble classifiers to accuratel
 import os
 import sys
 import warnings
+from concurrent.futures import ThreadPoolExecutor
 warnings.filterwarnings("ignore", category=RuntimeWarning)
 
 import cv2
@@ -40,15 +41,43 @@ from sklearn.metrics import accuracy_score
 MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
 PIPELINE_PATH = os.path.join(MODEL_DIR, "waste_ml_pipeline.joblib")
 
+CLEAN_SUBCLASSES = ("bin_empty", "clean_bin", "clean_drain", "clean_street")
+
+# Subdirectory -> granular clean target mapping inside `TRAINING DATA/clean_areas/`
+CLEAN_SUBDIR_CLASS = {
+    "rf_overflow_clean_bins": "clean_bin",
+    "k_smartwaste_empty": "clean_bin",
+    "k_cont_empty": "clean_bin",
+    "rf_bin_fill2_empty": "clean_bin",
+    "k_outdoor_empty": "clean_bin",
+    "rf_closed_manhole": "clean_drain",
+    "rf_good_manhole": "clean_drain",
+    "k_clean_room": "clean_street",
+    "k_good_road": "clean_street",
+    "k_indian_campus_clean": "clean_street",
+}
+
+
+def is_clean_class(label: str) -> bool:
+    """Returns True if label is the public `bin_empty` or any granular clean sub-class."""
+    return label in CLEAN_SUBCLASSES
+
+
+def normalize_public_class(label: str) -> str:
+    """Maps granular clean training targets back to the public `bin_empty` contract."""
+    return "bin_empty" if is_clean_class(label) else label
+
+
 # Respective dataset directory -> default class mapping
 DATASET_FOLDER_CLASS = {
     "garbage": "litter_pile",
+    "overflow": "overflow",
     "waterlogging": "waterlogging",
     "drainage_problem": "blocked_drain",
-    "clean_areas": "bin_empty",
+    "clean_areas": "clean_street",
 }
 
-# Ground truth annotations organized by respective dataset directory (73 verified unique samples)
+# Ground truth annotations organized by respective dataset directory (110 verified unique samples)
 TRAINING_LABELS = {
     # 1. Garbage Dataset (Solid Waste, Litter & Bin Overflow)
     "garbage/garbage-2729608_1280.jpg": "overflow",
@@ -74,10 +103,47 @@ TRAINING_LABELS = {
     "garbage/images (1) 2.jpeg": "litter_pile",
 
     # 2. Waterlogging Dataset (Flooded Streets, Alleys & Standing Water)
-    "waterlogging/images (9).jpeg": "waterlogging",
-    "waterlogging/images (25).jpeg": "waterlogging",
     "waterlogging/1560047-dra.webp": "waterlogging",
+    "waterlogging/images (1).jpeg": "waterlogging",
+    "waterlogging/images (2).jpeg": "waterlogging",
+    "waterlogging/images (3).jpeg": "waterlogging",
+    "waterlogging/images (4).jpeg": "waterlogging",
+    "waterlogging/images (5).jpeg": "waterlogging",
+    "waterlogging/images (6).jpeg": "waterlogging",
+    "waterlogging/images (7).jpeg": "waterlogging",
+    "waterlogging/images (8).jpeg": "waterlogging",
+    "waterlogging/images (9).jpeg": "waterlogging",
+    "waterlogging/images (10).jpeg": "waterlogging",
+    "waterlogging/images (11).jpeg": "waterlogging",
+    "waterlogging/images (12).jpeg": "waterlogging",
+    "waterlogging/images (13).jpeg": "waterlogging",
+    "waterlogging/images (14).jpeg": "waterlogging",
+    "waterlogging/images (15).jpeg": "waterlogging",
+    "waterlogging/images (16).jpeg": "waterlogging",
+    "waterlogging/images (17).jpeg": "waterlogging",
+    "waterlogging/images (18).jpeg": "waterlogging",
+    "waterlogging/images (19).jpeg": "waterlogging",
+    "waterlogging/images (20).jpeg": "waterlogging",
+    "waterlogging/images (21).jpeg": "waterlogging",
+    "waterlogging/images (22).jpeg": "waterlogging",
+    "waterlogging/images (23).jpeg": "waterlogging",
+    "waterlogging/images (24).jpeg": "waterlogging",
+    "waterlogging/images (25).jpeg": "waterlogging",
+    "waterlogging/images (26).jpeg": "waterlogging",
+    "waterlogging/images (27).jpeg": "waterlogging",
+    "waterlogging/images (28).jpeg": "waterlogging",
+    "waterlogging/images (29).jpeg": "waterlogging",
+    "waterlogging/images (30).jpeg": "waterlogging",
+    "waterlogging/images (31).jpeg": "waterlogging",
+    "waterlogging/images (32).jpeg": "waterlogging",
+    "waterlogging/images (33).jpeg": "waterlogging",
+    "waterlogging/images (34).jpeg": "waterlogging",
+    "waterlogging/images (25) 2.jpeg": "waterlogging",
+    "waterlogging/images (40).jpeg": "waterlogging",
+    "waterlogging/images (9) 2.jpeg": "waterlogging",
+    "waterlogging/images 2.jpeg": "waterlogging",
     "waterlogging/images.jpeg": "waterlogging",
+    "waterlogging/muddy-floodwater-rushing-into-street-260nw-2843987999.webp": "waterlogging",
     "waterlogging/muddy_field_waterlogging.jpeg": "waterlogging",
 
     # 3. Drainage Problem Dataset (Blocked Storm Grates, Choked Canals & Clogged Drains)
@@ -92,44 +158,44 @@ TRAINING_LABELS = {
     "drainage_problem/market_drain_clogged_16.jpeg": "blocked_drain",
     "drainage_problem/drain_pit_garbage_17.jpeg": "blocked_drain",
 
-    # 4. Clean Areas / Parts Dataset (Corridors, Washrooms, Lawns, Roads & Sanitary Bins)
-    "clean_areas/Hostel_Dormitory.jpg": "bin_empty",
-    "clean_areas/supermarket_store_aisle_clean.jpg": "bin_empty",
-    "clean_areas/clean_highway_autumn_road.jpg": "bin_empty",
-    "clean_areas/civil_pipe_construction_clean.jpg": "bin_empty",
-    "clean_areas/images (2).jpeg": "bin_empty",
-    "clean_areas/images (4).jpeg": "bin_empty",
-    "clean_areas/images (5).jpeg": "bin_empty",
-    "clean_areas/images (6).jpeg": "bin_empty",
-    "clean_areas/images (7).jpeg": "bin_empty",
-    "clean_areas/images (8).jpeg": "bin_empty",
-    "clean_areas/images (21).jpeg": "bin_empty",
-    "clean_areas/images (28).jpeg": "bin_empty",
-    "clean_areas/images (30).jpeg": "bin_empty",
-    "clean_areas/images (35).jpeg": "bin_empty",
-    "clean_areas/images (36).jpeg": "bin_empty",
-    "clean_areas/images (37).jpeg": "bin_empty",
-    "clean_areas/images (38).jpeg": "bin_empty",
-    "clean_areas/unnamed.jpg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.50.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.51.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.52.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.54.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.55.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.58.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.23.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.50.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.50 (1).jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.51.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.52.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.53.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.54.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.55.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.57.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.58.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.59.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.15.02.jpeg": "bin_empty",
-    "clean_areas/WhatsApp Image 2026-10-15 at 14.15.04.jpeg": "bin_empty"
+    # 4. Clean Areas / Parts Dataset (Corridors, Washrooms, Lawns, Roads -> clean_street)
+    "clean_areas/Hostel_Dormitory.jpg": "clean_street",
+    "clean_areas/supermarket_store_aisle_clean.jpg": "clean_street",
+    "clean_areas/clean_highway_autumn_road.jpg": "clean_street",
+    "clean_areas/civil_pipe_construction_clean.jpg": "clean_street",
+    "clean_areas/images (2).jpeg": "clean_street",
+    "clean_areas/images (4).jpeg": "clean_street",
+    "clean_areas/images (5).jpeg": "clean_street",
+    "clean_areas/images (6).jpeg": "clean_street",
+    "clean_areas/images (7).jpeg": "clean_street",
+    "clean_areas/images (8).jpeg": "clean_street",
+    "clean_areas/images (21).jpeg": "clean_street",
+    "clean_areas/images (28).jpeg": "clean_street",
+    "clean_areas/images (30).jpeg": "clean_street",
+    "clean_areas/images (35).jpeg": "clean_street",
+    "clean_areas/images (36).jpeg": "clean_street",
+    "clean_areas/images (37).jpeg": "clean_street",
+    "clean_areas/images (38).jpeg": "clean_street",
+    "clean_areas/unnamed.jpg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.50.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.51.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.52.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.54.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.55.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.13.58.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.23.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.50.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.50 (1).jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.51.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.52.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.53.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.54.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.55.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.57.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.58.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.14.59.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.15.02.jpeg": "clean_street",
+    "clean_areas/WhatsApp Image 2026-10-15 at 14.15.04.jpeg": "clean_street"
 }
 
 _resnet_full = None
@@ -153,83 +219,71 @@ def _get_feature_extractor():
     return _resnet_full, _resnet_weights, _resnet_transform, _resnet_pool5
 
 
-def extract_visual_features_from_pil(pil_img: Image.Image) -> np.ndarray:
+_TARGET_SEMANTIC_CATS = [
+    'ashcan', 'plastic_bag', 'garbage_truck', 'dam', 'submarine',
+    'lumbermill', 'toilet_seat', 'grate', 'patio', 'park_bench',
+    'palace', 'mosque', 'library', 'breakwater', 'sandbar', 'valley',
+    'grocery_store', 'confectionery', 'bookshop', 'cliff',
+    'water_bottle', 'worm_fence'
+]
+_SEMANTIC_INDEX_GROUPS = None
+
+
+def _get_semantic_index_groups(categories: list) -> list:
+    global _SEMANTIC_INDEX_GROUPS
+    if _SEMANTIC_INDEX_GROUPS is None:
+        norm_cats = [c.lower().replace(' ', '_') for c in categories]
+        _SEMANTIC_INDEX_GROUPS = [
+            [c_idx for c_idx, c_name in enumerate(norm_cats) if t_cat in c_name]
+            for t_cat in _TARGET_SEMANTIC_CATS
+        ]
+    return _SEMANTIC_INDEX_GROUPS
+
+
+def _compute_semantic_scores_batch(probs_np: np.ndarray, categories: list) -> np.ndarray:
+    """Computes (B, 22) max class-probability activations from (B, 1000) ImageNet softmax probs."""
+    groups = _get_semantic_index_groups(categories)
+    out = np.zeros((probs_np.shape[0], len(_TARGET_SEMANTIC_CATS)), dtype=np.float32)
+    for idx, col_indices in enumerate(groups):
+        if col_indices:
+            out[:, idx] = probs_np[:, col_indices].max(axis=1)
+    return out
+
+
+def _extract_cv_domain_features(pil_img: Image.Image) -> np.ndarray:
     """
-    Extracts a composite multi-modal feature vector from a PIL Image:
-    - 2048-dim L2-normalized Deep ResNet-50 visual feature embedding
-    - 22 semantic category probability activations
+    Extracts the 29 domain CV features from a PIL image:
     - 18 color, waterlogging & chromatic distribution statistics (RGB + HSV + puddle reflection)
     - 8 texture, edge density and spatial clutter patch metrics
     - 3 geometric grate & line structure metrics
     """
-    pil_img = pil_img.convert("RGB")
     img_w, img_h = pil_img.size
     arr = np.array(pil_img, dtype=np.float32)
 
-    # 2. Deep Features (ResNet-50)
-    model, weights, transform, pool5_extractor = _get_feature_extractor()
-    deep_embedding = np.zeros(2048, dtype=np.float32)
-    semantic_scores = np.zeros(22, dtype=np.float32)
-
-    if model and transform and pool5_extractor:
-        try:
-            batch = transform(pil_img).unsqueeze(0)
-            with torch.no_grad():
-                # 2048-d pool5 vector (L2-normalized for stable linear/PCA margins)
-                emb = pool5_extractor(batch).squeeze().cpu().numpy().flatten()
-                norm = np.linalg.norm(emb)
-                deep_embedding = (emb / norm) if norm > 1e-8 else emb
-
-                # Probabilities
-                preds = model(batch).squeeze(0).softmax(0)
-                cats = weights.meta['categories']
-
-                # Target class activations
-                target_cats = [
-                    'ashcan', 'plastic_bag', 'garbage_truck', 'dam', 'submarine',
-                    'lumbermill', 'toilet_seat', 'grate', 'patio', 'park_bench',
-                    'palace', 'mosque', 'library', 'breakwater', 'sandbar', 'valley',
-                    'grocery_store', 'confectionery', 'bookshop', 'cliff',
-                    'water_bottle', 'worm_fence'
-                ]
-                for idx, t_cat in enumerate(target_cats):
-                    for c_idx, c_name in enumerate(cats):
-                        if t_cat in c_name.lower().replace(' ', '_'):
-                            semantic_scores[idx] = max(semantic_scores[idx], float(preds[c_idx].item()))
-        except Exception as e:
-            print(f"[MLClassifier] Deep feature extraction warning: {e}")
-
-    # 3. Color, Waterlogging & Chromatic Features
+    # Color, Waterlogging & Chromatic Features
     bgr = cv2.cvtColor(arr.astype(np.uint8), cv2.COLOR_RGB2BGR)
     hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
 
-    # Green vegetation ratio (lawn / quad)
     green_mask = cv2.inRange(hsv, np.array([35, 25, 25]), np.array([85, 255, 255]))
     green_ratio = np.count_nonzero(green_mask) / float(img_w * img_h)
 
-    # Brown / amber foliage ratio
     brown_mask = cv2.inRange(hsv, np.array([10, 60, 25]), np.array([32, 220, 180]))
     brown_ratio = np.count_nonzero(brown_mask) / float(img_w * img_h)
 
-    # Dark water / sludge mask
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
     edges = cv2.Canny(gray, 40, 130)
     dark_water_mask = (hsv[:, :, 2] < 70) & (edges == 0)
     dark_water_ratio = np.count_nonzero(dark_water_mask) / float(img_w * img_h)
 
-    # Standing water / puddle specular reflection in lower half of image
     half_h = max(1, img_h // 2)
     lower_hsv = hsv[half_h:, :, :]
     lower_edges = edges[half_h:, :]
-    # Standing water reflects sky/ambient light with low saturation & smooth texture or cool/muddy sheen
     puddle_mask = (lower_hsv[:, :, 1] < 85) & (lower_hsv[:, :, 2] > 65) & (lower_edges == 0)
     puddle_ratio = np.count_nonzero(puddle_mask) / float(max(1, lower_hsv.shape[0] * lower_hsv.shape[1]))
 
-    # Cool blue/slate water tint in lower half (B > R)
     lower_arr = arr[half_h:, :, :]
     cool_water_ratio = float(np.mean(lower_arr[:, :, 2] > lower_arr[:, :, 0] + 6.0))
 
-    # Channel stats (RGB & HSV means + stds)
     r_mean, r_std = float(np.mean(arr[:, :, 0])), float(np.std(arr[:, :, 0]))
     g_mean, g_std = float(np.mean(arr[:, :, 1])), float(np.std(arr[:, :, 1]))
     b_mean, b_std = float(np.mean(arr[:, :, 2])), float(np.std(arr[:, :, 2]))
@@ -238,7 +292,6 @@ def extract_visual_features_from_pil(pil_img: Image.Image) -> np.ndarray:
     s_mean, s_std = float(np.mean(hsv[:, :, 1])), float(np.std(hsv[:, :, 1]))
     v_mean, v_std = float(np.mean(hsv[:, :, 2])), float(np.std(hsv[:, :, 2]))
 
-    # Lower vs upper edge density ratio (flooded ground tends to smooth out bottom-half road texture)
     upper_edge_d = np.count_nonzero(edges[:half_h, :]) / float(max(1, half_h * img_w))
     lower_edge_d = np.count_nonzero(lower_edges) / float(max(1, (img_h - half_h) * img_w))
     lower_upper_edge_ratio = lower_edge_d / max(0.01, upper_edge_d)
@@ -254,11 +307,10 @@ def extract_visual_features_from_pil(pil_img: Image.Image) -> np.ndarray:
         v_mean / 255.0, v_std / 128.0
     ], dtype=np.float32)
 
-    # 4. Texture, Edge & Spatial Clutter Features
+    # Texture, Edge & Spatial Clutter Features
     edge_density = np.count_nonzero(edges) / float(img_w * img_h)
     laplacian_var = float(cv2.Laplacian(gray, cv2.CV_64F).var())
 
-    # Spatial Clutter analysis (4x4 patch grid)
     rows, cols = 4, 4
     patch_h, patch_w = max(1, img_h // rows), max(1, img_w // cols)
     patch_vars = []
@@ -292,7 +344,7 @@ def extract_visual_features_from_pil(pil_img: Image.Image) -> np.ndarray:
         float(np.max(patch_cstds)) / 100.0
     ], dtype=np.float32)
 
-    # 5. Grate & Geometric Line Structures
+    # Grate & Geometric Line Structures
     lines = cv2.HoughLinesP(edges, 1, np.pi/180, threshold=25, minLineLength=15, maxLineGap=4)
     grate_lines = 0
     total_lines = len(lines) if lines is not None else 0
@@ -308,16 +360,37 @@ def extract_visual_features_from_pil(pil_img: Image.Image) -> np.ndarray:
         grate_lines / max(1, total_lines)
     ], dtype=np.float32)
 
-    # Combine into unified feature representation
-    feature_vector = np.concatenate([
-        deep_embedding,
-        semantic_scores,
-        color_feats,
-        texture_feats,
-        geo_feats
-    ])
+    return np.concatenate([color_feats, texture_feats, geo_feats])
 
-    return feature_vector
+
+def extract_visual_features_from_pil(pil_img: Image.Image) -> np.ndarray:
+    """
+    Extracts a composite multi-modal feature vector from a PIL Image:
+    - 2048-dim L2-normalized Deep ResNet-50 visual feature embedding
+    - 22 semantic category probability activations
+    - 29 chromatic, puddle, texture & geometric grate domain CV features
+    """
+    pil_img = pil_img.convert("RGB")
+    model, weights, transform, pool5_extractor = _get_feature_extractor()
+    deep_embedding = np.zeros(2048, dtype=np.float32)
+    semantic_scores = np.zeros(len(_TARGET_SEMANTIC_CATS), dtype=np.float32)
+
+    if model and transform and pool5_extractor:
+        try:
+            batch = transform(pil_img).unsqueeze(0)
+            with torch.no_grad():
+                emb_tensor = pool5_extractor(batch)
+                emb = emb_tensor.squeeze().cpu().numpy().flatten()
+                norm = np.linalg.norm(emb)
+                deep_embedding = (emb / norm) if norm > 1e-8 else emb
+
+                probs_np = model.fc(torch.flatten(emb_tensor, 1)).softmax(1).cpu().numpy()
+                semantic_scores = _compute_semantic_scores_batch(probs_np, weights.meta['categories'])[0]
+        except Exception as e:
+            print(f"[MLClassifier] Deep feature extraction warning: {e}")
+
+    cv_feats = _extract_cv_domain_features(pil_img)
+    return np.concatenate([deep_embedding, semantic_scores, cv_feats])
 
 
 def extract_visual_features(image_path: str) -> np.ndarray:
@@ -335,6 +408,86 @@ def extract_augmented_features(image_path: str) -> list:
     return [orig_feats, flip_feats]
 
 
+def extract_augmented_features_batch(samples: list, batch_size: int = 32):
+    """
+    Batched (MPS/CPU) extraction of original + horizontally-flipped 2099-dim feature matrices.
+    Returns (X_orig, X_flip, labels, kept_samples) while staying mathematically identical to
+    extract_visual_features_from_pil().
+    """
+    model, weights, transform, pool5_extractor = _get_feature_extractor()
+    device = torch.device("mps") if hasattr(torch.backends, "mps") and torch.backends.mps.is_available() else torch.device("cpu")
+    cats = weights.meta['categories'] if weights else []
+
+    X_orig_list, X_flip_list, y_list, kept = [], [], [], []
+    if model and pool5_extractor:
+        model.to(device)
+        pool5_extractor.to(device)
+
+    def _prep_sample(item):
+        rel_path, img_path, label = item
+        try:
+            pil_orig = Image.open(img_path).convert("RGB")
+            pil_flip = ImageOps.mirror(pil_orig)
+            cvo = _extract_cv_domain_features(pil_orig)
+            cvf = _extract_cv_domain_features(pil_flip)
+            to = transform(pil_orig) if transform else None
+            tf = transform(pil_flip) if transform else None
+            return (rel_path, img_path, label, cvo, cvf, to, tf)
+        except Exception as e:
+            print(f"  Error processing {rel_path}: {e}")
+            return None
+
+    try:
+        total = len(samples)
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            for start in range(0, total, batch_size):
+                chunk = samples[start:start + batch_size]
+                prepped = [r for r in pool.map(_prep_sample, chunk) if r is not None]
+                if not prepped:
+                    continue
+
+                tensors_orig = [r[5] for r in prepped if r[5] is not None]
+                tensors_flip = [r[6] for r in prepped if r[6] is not None]
+                cv_orig = [r[3] for r in prepped]
+                cv_flip = [r[4] for r in prepped]
+                chunk_meta = [(r[0], r[1], r[2]) for r in prepped]
+
+                n_valid = len(chunk_meta)
+                deep_all = np.zeros((2 * n_valid, 2048), dtype=np.float32)
+                sem_all = np.zeros((2 * n_valid, len(_TARGET_SEMANTIC_CATS)), dtype=np.float32)
+
+                if model and pool5_extractor and tensors_orig:
+                    batch_tensor = torch.stack(tensors_orig + tensors_flip).to(device)
+                    with torch.no_grad():
+                        emb_tensor = pool5_extractor(batch_tensor)
+                        emb_np = emb_tensor.flatten(1).cpu().numpy().astype(np.float32)
+                        norms = np.linalg.norm(emb_np, axis=1, keepdims=True)
+                        deep_all = np.where(norms > 1e-8, emb_np / np.maximum(norms, 1e-8), emb_np)
+                        probs_np = model.fc(torch.flatten(emb_tensor, 1)).softmax(1).cpu().numpy()
+                        sem_all = _compute_semantic_scores_batch(probs_np, cats)
+
+                for i, meta in enumerate(chunk_meta):
+                    X_orig_list.append(np.concatenate([deep_all[i], sem_all[i], cv_orig[i]]))
+                    X_flip_list.append(np.concatenate([deep_all[n_valid + i], sem_all[n_valid + i], cv_flip[i]]))
+                    y_list.append(meta[2])
+                    kept.append(meta)
+
+                done = min(start + batch_size, total)
+                if done % (batch_size * 10) == 0 or done == total:
+                    print(f"  Processed {done}/{total} ({chunk_meta[-1][0][:34]}... -> {chunk_meta[-1][2]})")
+    finally:
+        if model and pool5_extractor and device.type != "cpu":
+            model.to("cpu")
+            pool5_extractor.to("cpu")
+
+    return (
+        np.array(X_orig_list, dtype=np.float32),
+        np.array(X_flip_list, dtype=np.float32),
+        np.array(y_list),
+        kept,
+    )
+
+
 class WasteMLPipeline:
     """
     Supervised Machine Learning Pipeline for Campus Waste, Waterlogging, Drainage & Clean Areas.
@@ -347,8 +500,11 @@ class WasteMLPipeline:
         self.scaler = StandardScaler()
         self.is_waste_lr = LogisticRegression(C=10.0, class_weight='balanced', max_iter=2000, random_state=42)
         self.category_lr = LogisticRegression(C=15.0, class_weight='balanced', max_iter=2000, random_state=42)
-        self.classes_ = ["bin_empty", "blocked_drain", "litter_pile", "overflow", "waterlogging"]
+        self.classes_ = ["blocked_drain", "clean_bin", "clean_drain", "clean_street", "litter_pile", "overflow", "waterlogging"]
+        self.public_classes_ = ["bin_empty", "blocked_drain", "litter_pile", "overflow", "waterlogging"]
         self.is_fitted = False
+        self.trained_samples_count = 0
+        self.cv_oof_accuracy = None
 
     def _build_feature_matrix(self, X_deep: np.ndarray, X_cv: np.ndarray, fit_scaler: bool = False) -> np.ndarray:
         deep_norm = normalize(X_deep, norm="l2")
@@ -368,19 +524,20 @@ class WasteMLPipeline:
         """
         X_joint = self._build_feature_matrix(X_deep, X_cv, fit_scaler=True)
 
-        # 1. Binary target: 0 for clean (bin_empty), 1 for civic issue (garbage/waterlogging/drain)
-        y_binary = np.array([0 if label == "bin_empty" else 1 for label in y])
+        # 1. Binary target: 0 for any clean class (`bin_empty`, `clean_bin`, `clean_drain`, `clean_street`), 1 for civic issue
+        y_binary = np.array([0 if is_clean_class(label) else 1 for label in y])
         self.is_waste_lr.fit(X_joint, y_binary)
 
-        # 2. Multi-class target
+        # 2. Multi-class target across granular clean & issue classes
         self.category_lr.fit(X_joint, y)
         self.classes_ = list(self.category_lr.classes_)
+        self.public_classes_ = sorted({normalize_public_class(c) for c in self.classes_})
         self.is_fitted = True
 
-        # Evaluate train accuracy
+        # Evaluate train accuracy against public schema (`bin_empty` for clean targets)
         correct = 0
         for vec, true_lbl in zip(np.hstack([X_deep, X_cv]), y):
-            if self.predict(vec)["primaryClass"] == true_lbl:
+            if self.predict(vec)["primaryClass"] == normalize_public_class(true_lbl):
                 correct += 1
         train_acc = correct / max(1, len(y))
         print(f"[MLPipeline] Training Accuracy: {train_acc * 100:.2f}%")
@@ -407,24 +564,32 @@ class WasteMLPipeline:
         cat_classes = list(self.category_lr.classes_)
         prob_dict = {str(cls_name): float(lr_probs[i]) for i, cls_name in enumerate(cat_classes)}
 
-        issue_classes = [c for c in cat_classes if c != "bin_empty"]
+        clean_classes = [c for c in cat_classes if is_clean_class(c)]
+        issue_classes = [c for c in cat_classes if not is_clean_class(c)]
         p_cat_issue = sum(prob_dict.get(c, 0.0) for c in issue_classes)
-        p_cat_clean = prob_dict.get("bin_empty", 0.0)
+        p_cat_clean = sum(prob_dict.get(c, 0.0) for c in clean_classes)
 
         # Multi-class linear probe primary decision with binary clean-guard tie-break
         top_class = max(prob_dict, key=lambda c: prob_dict[c])
         combined_clean = 0.75 * p_cat_clean + 0.25 * p_clean_binary
         combined_issue = 0.75 * p_cat_issue + 0.25 * p_waste_binary
 
-        if top_class == "bin_empty" or combined_clean > combined_issue:
+        if is_clean_class(top_class) or combined_clean > combined_issue:
             is_issue = False
+            predicted_sub = max(clean_classes, key=lambda c: prob_dict.get(c, 0.0)) if clean_classes else "bin_empty"
             predicted_cat = "bin_empty"
             confidence = max(p_cat_clean, combined_clean)
         else:
             is_issue = True
             best_issue_cat = max(issue_classes, key=lambda c: prob_dict.get(c, 0.0))
+            predicted_sub = best_issue_cat
             predicted_cat = best_issue_cat
             confidence = max(prob_dict.get(best_issue_cat, 0.5), combined_issue)
+
+        # Collapse clean sub-classes back to the 5 public schema probabilities
+        public_probs = {"bin_empty": round(float(p_cat_clean), 3)}
+        for ic in issue_classes:
+            public_probs[ic] = round(float(prob_dict.get(ic, 0.0)), 3)
 
         if predicted_cat == "bin_empty":
             is_issue = False
@@ -445,9 +610,11 @@ class WasteMLPipeline:
         return {
             "isGarbageDetected": is_issue,
             "primaryClass": predicted_cat,
+            "subClass": predicted_sub,
             "classLabel": class_label,
             "confidence": round(confidence, 2),
-            "probabilities": {k: round(float(v), 3) for k, v in prob_dict.items()}
+            "probabilities": public_probs,
+            "subClassProbabilities": {k: round(float(v), 3) for k, v in prob_dict.items()},
         }
 
     def save(self, file_path: str = PIPELINE_PATH):

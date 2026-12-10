@@ -56,6 +56,18 @@ except Exception as e:
 
 DETECTION_CLASSES = [
     {
+        "id": "bin_empty",
+        "label": "Clean Areas",
+        "description": "Sanitary clean environment, unlittered floor/pavement, or serviceable empty bin",
+        "defaultSeverity": "NORMAL"
+    },
+    {
+        "id": "litter_pile",
+        "label": "Garbage",
+        "description": "Uncontained solid waste, plastic bottles, wrappers, or scattered trash piles",
+        "defaultSeverity": "MEDIUM"
+    },
+    {
         "id": "overflow",
         "label": "Bin Overflow",
         "description": "Garbage spilling over receptacle brim onto ground",
@@ -63,57 +75,15 @@ DETECTION_CLASSES = [
     },
     {
         "id": "blocked_drain",
-        "label": "Blocked Storm Drain / Canal Waste",
-        "description": "Drain grate, nullah or sewer clogged with silt & uncontained solid waste",
+        "label": "Drainage",
+        "description": "Drain grate, nullah or sewer clogged with silt & solid waste",
         "defaultSeverity": "CRITICAL"
     },
     {
         "id": "waterlogging",
-        "label": "Campus Waterlogging / Standing Water",
+        "label": "Waterlogging",
         "description": "Stagnant rainwater, flooded walkway, or road puddle accumulation",
         "defaultSeverity": "HIGH"
-    },
-    {
-        "id": "washroom_hygiene",
-        "label": "Washroom & Sanitation Hygiene",
-        "description": "Dirty tiles, clogged urinal/toilet fixtures, standing water or severe restroom odor",
-        "defaultSeverity": "HIGH"
-    },
-    {
-        "id": "road_garbage",
-        "label": "Roadside & Pathway Garbage",
-        "description": "Heavy waste heaps along perimeter ring road, campus gate, or parking avenues",
-        "defaultSeverity": "HIGH"
-    },
-    {
-        "id": "garden_waste",
-        "label": "Garden & Horticultural Waste",
-        "description": "Piles of dry fallen leaves, tree branches from pruning, or lawn clippings",
-        "defaultSeverity": "LOW"
-    },
-    {
-        "id": "litter_pile",
-        "label": "Campus / Municipal Litter",
-        "description": "Unwanted bottles, paper scraps, wrappers, or scattered packaging in rooms or lawns",
-        "defaultSeverity": "MEDIUM"
-    },
-    {
-        "id": "bin_full",
-        "label": "Bin at 100% Capacity",
-        "description": "Receptacle full, requires immediate emptying to prevent spillage",
-        "defaultSeverity": "MEDIUM"
-    },
-    {
-        "id": "bin_partial",
-        "label": "Bin Partially Filled (50%)",
-        "description": "Normal accumulation, scheduled for routine beat",
-        "defaultSeverity": "LOW"
-    },
-    {
-        "id": "bin_empty",
-        "label": "Bin Clear & Empty / Sanitary Clean",
-        "description": "Receptacle sanitary, clean washroom or unlittered floor/pavement",
-        "defaultSeverity": "NORMAL"
     }
 ]
 
@@ -125,16 +95,11 @@ SAMPLE_SOURCES = [
 ]
 
 BULK_DENSITY_MAP = {
-    "overflow": 125.0,
+    "bin_empty": 0.0,
     "litter_pile": 90.0,
-    "road_garbage": 150.0,
-    "garden_waste": 65.0,
-    "washroom_hygiene": 85.0,
+    "overflow": 125.0,
     "blocked_drain": 260.0,
-    "waterlogging": 180.0,
-    "bin_full": 140.0,
-    "bin_partial": 110.0,
-    "bin_empty": 0.0
+    "waterlogging": 180.0
 }
 
 # COCO object classification mappings
@@ -263,7 +228,7 @@ def _try_gemini_vision(image_path: str, api_key: str) -> Optional[Dict[str, Any]
             "{\n"
             '  "isGarbageDetected": boolean,\n'
             '  "detectedEnvironment": "Campus Pathway / Lawn" | "Urban Street / Road" | "University Classroom / Lab" | "Drainage / Canal" | "Corridor / Quad" | "Washroom / Restroom" | "Public Area",\n'
-            '  "primaryClass": "overflow" | "litter_pile" | "blocked_drain" | "washroom_hygiene" | "road_garbage" | "garden_waste" | "bin_full" | "bin_empty",\n'
+            '  "primaryClass": "bin_empty" | "litter_pile" | "overflow" | "blocked_drain" | "waterlogging",\n'
             '  "classLabel": "Concise descriptive title (e.g. Municipal Litter Pile or Clean Pathway)",\n'
             '  "confidence": number between 0.88 and 0.99,\n'
             '  "severity": "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "NORMAL",\n'
@@ -610,6 +575,10 @@ def analyze_garbage_image(
         try:
             feats = extract_visual_features(image_path)
             ml_result = _waste_ml_pipeline.predict(feats)
+            if ml_result and "primaryClass" in ml_result:
+                ml_result["primaryClass"] = ml_classifier.normalize_public_class(ml_result["primaryClass"])
+                if ml_result["primaryClass"] == "bin_empty":
+                    ml_result["isGarbageDetected"] = False
         except Exception as e:
             print(f"[DetectionService] ML inference notice: {e}")
             ml_result = None

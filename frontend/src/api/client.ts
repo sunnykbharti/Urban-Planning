@@ -173,7 +173,7 @@ Only set isGarbageDetected to true if there is actual, genuine visible garbage o
 Return ONLY valid JSON matching this schema:
 {
   "isGarbageDetected": boolean,
-  "primaryClass": "overflow" | "litter_pile" | "blocked_drain" | "bin_full" | "bin_empty",
+  "primaryClass": "bin_empty" | "litter_pile" | "overflow" | "blocked_drain" | "waterlogging",
   "classLabel": "concise title",
   "confidence": number between 0.88 and 0.99,
   "severity": "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "NORMAL",
@@ -413,13 +413,13 @@ Return ONLY valid JSON matching this schema:
 
         if (hasDrainKeywords) {
           primaryClass = 'blocked_drain';
-          classLabel = 'Blocked Storm Drain / Drainage Canal';
+          classLabel = 'Blocked Storm Drain / Drainage Problem';
+        } else if (lowerName.includes('waterlog') || lowerName.includes('flood') || lowerName.includes('puddle')) {
+          primaryClass = 'waterlogging';
+          classLabel = 'Campus Waterlogging / Standing Water';
         } else if (lowerName.includes('litter') || lowerName.includes('scatter') || lowerName.includes('plastic') || edgeVariance > 20.0) {
           primaryClass = 'litter_pile';
-          classLabel = 'Municipal Litter Pile / Solid Waste';
-        } else if (lowerName.includes('full')) {
-          primaryClass = 'bin_full';
-          classLabel = 'Bin at 100% Capacity';
+          classLabel = 'Municipal Litter Pile / Garbage';
         }
 
         // Amount estimation modeling
@@ -444,13 +444,13 @@ Return ONLY valid JSON matching this schema:
           severity = 'CRITICAL';
           slaMinutes = 30;
           recommendedCrew = 'Rapid Desilting Unit (3 Workers + Suction Grab Tool)';
-        } else if (primaryClass === 'bin_full') {
-          volumeM3 = +(0.4 + Math.random() * 0.2).toFixed(2);
-          weightKg = +(volumeM3 * 140).toFixed(1);
-          spreadAreaSqM = 1.2;
-          severity = 'MEDIUM';
-          slaMinutes = 90;
-          recommendedCrew = 'Zone Collection Truck Beat';
+        } else if (primaryClass === 'waterlogging') {
+          volumeM3 = +(0.35 + Math.random() * 0.3).toFixed(2);
+          weightKg = 0.0;
+          spreadAreaSqM = 4.5;
+          severity = 'HIGH';
+          slaMinutes = 45;
+          recommendedCrew = 'Stormwater Pumping & Drainage Crew';
         } else {
           volumeM3 = +(0.12 + Math.random() * 0.2).toFixed(2);
           weightKg = +(volumeM3 * 95).toFixed(1);
@@ -468,7 +468,7 @@ Return ONLY valid JSON matching this schema:
           spreadAreaSqM,
           pileDepthCm: primaryClass === 'overflow' ? 35 : 18,
           pileSeverity: severity,
-          binFillLevelPct: primaryClass === 'overflow' ? 130 : (primaryClass === 'bin_full' ? 100 : null),
+          binFillLevelPct: primaryClass === 'overflow' ? 130 : null,
           compositionBreakdown: [
             { item: 'Single-use Plastics & Bottles', percentage: 44 },
             { item: 'Food Packaging & Organic Scrap', percentage: 32 },

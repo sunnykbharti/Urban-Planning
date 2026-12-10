@@ -126,7 +126,7 @@ export const initialReports: MaintenanceReport[] = [
     id: 'REP-1092',
     title: 'Severely Cracked Walkway Near Library Quad',
     description: 'Deep fissure and dislodged paver blocks on the main approach walkway to Central Library. Poses severe trip hazard for students during evening hours.',
-    category: 'infrastructure',
+    category: 'litter_pile',
     severity: 'urgent',
     status: 'in_progress',
     location: 'North Campus, Library Quad Pathway',
@@ -161,7 +161,7 @@ export const initialReports: MaintenanceReport[] = [
     id: 'REP-1098',
     title: 'Uncapped Live Cable Box Near Sports Stadium',
     description: 'Ground junction box lid shattered with exposed 415V wiring near spectator bleachers. High electrocution hazard for athletes and evening joggers.',
-    category: 'safety',
+    category: 'overflow',
     severity: 'critical',
     status: 'pending',
     location: 'Sports Ground West Spectator Pavilion',
@@ -189,7 +189,7 @@ export const initialReports: MaintenanceReport[] = [
     id: 'REP-1088',
     title: 'Overflowing Garbage Bins & Food Debris at Cafeteria Quad',
     description: 'Post-lunch student rush caused twin bins to overflow. Residual food waste scattering on pedestrian plaza attracting stray monkeys and dogs.',
-    category: 'garbage',
+    category: 'overflow',
     severity: 'urgent',
     status: 'pending',
     location: 'Central Canteen & Student Activity Plaza',
@@ -223,7 +223,7 @@ export const initialReports: MaintenanceReport[] = [
     id: 'REP-1085',
     title: 'North Gate Resurfacing & Drainage Curb Completed',
     description: 'Crushed gravel and concrete paving at North Gate completed with stormwater drain curb installation.',
-    category: 'infrastructure',
+    category: 'litter_pile',
     severity: 'normal',
     status: 'resolved',
     location: 'North Campus Entrance & Athletic Gate',
@@ -252,7 +252,7 @@ export const initialReports: MaintenanceReport[] = [
     id: 'REP-1081',
     title: 'Mechanical Workshop: Metal Scrap & Solvent Spill',
     description: 'Lathe machining shavings and coolant lubricating oil spillage across Bay 2 walkway creating slipping hazard.',
-    category: 'safety',
+    category: 'overflow',
     severity: 'urgent',
     status: 'in_progress',
     location: 'Central Mechanical Workshop, Bay 2 Passage',
@@ -315,7 +315,7 @@ export const initialReports: MaintenanceReport[] = [
     id: 'REP-1072',
     title: 'Broken Study Benches & Window in Hostel Reading Room',
     description: 'Two study table fixtures broken and exterior window latch damaged in Dorm 4 common room causing cold drafts.',
-    category: 'infrastructure',
+    category: 'litter_pile',
     severity: 'normal',
     status: 'resolved',
     location: 'Hostel Complex, Dorm 4 Reading Room',
@@ -350,7 +350,7 @@ export const initialReports: MaintenanceReport[] = [
     id: 'REP-1065',
     title: 'Auditorium Bio-Waste & Food Wrappers Cleared',
     description: 'Post-convocation event trash including carton packaging and disposable containers successfully sanitized.',
-    category: 'garbage',
+    category: 'overflow',
     severity: 'normal',
     status: 'resolved',
     location: 'Central Auditorium Plaza Entrance',
@@ -379,7 +379,7 @@ export const initialReports: MaintenanceReport[] = [
     id: 'REP-1054',
     title: 'Unlit Pedestrian Stretch on Girls Hostel Road',
     description: 'Three consecutive street solar lamps non-operational between Health Centre and Girls Hostel. High student safety concern after 7 PM.',
-    category: 'safety',
+    category: 'overflow',
     severity: 'critical',
     status: 'resolved',
     location: 'Girls Hostel Access Road, Near Health Centre',
@@ -522,26 +522,26 @@ export const samplePhotos = [
   {
     title: 'Severe Overflowing Waste Bin',
     url: '/sample-incidents/overflow_bin.jpg',
-    category: 'garbage' as const,
+    category: 'overflow' as const,
     suggestedTitle: 'Critical Waste Bin Overflow & Ground Spillage'
   },
   {
     title: 'Blocked Drain Silt & Waste',
     url: '/sample-incidents/drain_silt.jpg',
-    category: 'waterlogging' as const,
+    category: 'blocked_drain' as const,
     suggestedTitle: 'Blocked Storm Drain Clogged with Solid Silt'
   },
   {
-    title: 'Bench & Campus Fixture Damage',
+    title: 'Bench & Campus Litter Issue',
     url: '/sample-incidents/cctv_bench.jpg',
-    category: 'infrastructure' as const,
-    suggestedTitle: 'Campus Pathway Fixture Defect'
+    category: 'litter_pile' as const,
+    suggestedTitle: 'Campus Pathway Litter Accumulation'
   },
   {
-    title: 'Pavement Debris & Construction Hazard',
+    title: 'Pavement Waterlogging & Debris',
     url: '/sample-incidents/pavement_debris.jpg',
-    category: 'infrastructure' as const,
-    suggestedTitle: 'Pavement Hazard & Masonry Waste'
+    category: 'waterlogging' as const,
+    suggestedTitle: 'Campus Walkway Waterlogging & Runoff Hazard'
   }
 ];
 
