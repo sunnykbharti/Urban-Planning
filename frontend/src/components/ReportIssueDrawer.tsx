@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { 
   X, 
   MapPin, 
@@ -31,6 +31,7 @@ import { ReportCategory, ReportSeverity, MaintenanceReport, GarbageDetectionResu
 import { samplePhotos } from '../data/mockData';
 import { uploadAndDetectGarbageAPI } from '../api/client';
 import { getLocationCoordinates } from '../data/csjmuGeoData';
+import { CameraCaptureModal } from './CameraCaptureModal';
 
 interface ReportIssueDrawerProps {
   isOpen: boolean;
@@ -64,6 +65,8 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [isDraggingFile, setIsDraggingFile] = useState<boolean>(false);
   const [showLocationPicker, setShowLocationPicker] = useState<boolean>(false);
+  const [isCameraOpen, setIsCameraOpen] = useState<boolean>(false);
+  const uploadInputRef = useRef<HTMLInputElement | null>(null);
 
   // Computer Vision & Garbage Detection States
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
@@ -420,17 +423,28 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
                         <ImageIcon className="w-3.5 h-3.5 text-blue-600" />
                         <span>Attached Photos ({photoUrls.length})</span>
                       </span>
-                      <label className="text-[11px] font-bold text-blue-700 hover:text-blue-900 cursor-pointer flex items-center gap-1 bg-white px-2 py-0.5 rounded border border-blue-200 hover:bg-blue-50 transition-colors">
-                        <Plus className="w-3 h-3" />
-                        <span>+ Add More</span>
-                        <input
-                          type="file"
-                          multiple
-                          accept="image/*"
-                          onChange={handleFileUpload}
-                          className="sr-only"
-                        />
-                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setIsCameraOpen(true)}
+                          className="text-[11px] font-semibold text-zinc-900 hover:bg-zinc-100 cursor-pointer flex items-center gap-1 bg-white px-2 py-0.5 rounded border border-zinc-300 transition-colors"
+                          title="Take photo with camera"
+                        >
+                          <Camera className="w-3 h-3" />
+                          <span>Camera</span>
+                        </button>
+                        <label className="text-[11px] font-bold text-blue-700 hover:text-blue-900 cursor-pointer flex items-center gap-1 bg-white px-2 py-0.5 rounded border border-blue-200 hover:bg-blue-50 transition-colors">
+                          <Plus className="w-3 h-3" />
+                          <span>Add Files</span>
+                          <input
+                            type="file"
+                            multiple
+                            accept="image/*"
+                            onChange={handleFileUpload}
+                            className="sr-only"
+                          />
+                        </label>
+                      </div>
                     </div>
 
                     <div className="grid grid-cols-4 sm:grid-cols-5 gap-2">
@@ -487,33 +501,53 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
                 )}
               </div>
             ) : (
-              /* Dropzone for Uploading Photos */
+              /* Dropzone for Uploading or Capturing Photos */
               <div
                 onDragOver={(e) => { e.preventDefault(); setIsDraggingFile(true); }}
                 onDragLeave={() => setIsDraggingFile(false)}
                 onDrop={handleDrop}
-                className={`relative border-2 border-dashed rounded-xl p-6 text-center transition-all ${
+                className={`relative border-2 border-dashed rounded-xl p-5 sm:p-6 text-center transition-all ${
                   isDraggingFile 
                     ? 'border-blue-500 bg-blue-50/50 scale-[0.99]' 
                     : 'border-slate-300 hover:border-slate-400 bg-slate-50/60'
                 }`}
               >
                 <input
+                  ref={uploadInputRef}
                   type="file"
                   multiple
                   accept="image/*"
                   onChange={handleFileUpload}
-                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  className="hidden"
                 />
-                <div className="w-12 h-12 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-2 shadow-xs">
-                  <UploadCloud className="w-6 h-6" />
+                <div className="w-11 h-11 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center mx-auto mb-2 shadow-xs">
+                  <UploadCloud className="w-5 h-5" />
                 </div>
                 <h4 className="text-xs font-bold text-slate-800 mb-0.5">
-                  Upload Evidence Photos (Multiple Supported)
+                  Upload or Capture Evidence Photos
                 </h4>
-                <p className="text-[11px] text-slate-500 mb-3">
-                  Drag &amp; drop photos or browse files • AI runs on every photo
+                <p className="text-[11px] text-slate-500 mb-3.5">
+                  Drag &amp; drop files, browse device, or capture directly from camera
                 </p>
+
+                <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
+                  <button
+                    type="button"
+                    onClick={() => uploadInputRef.current?.click()}
+                    className="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <UploadCloud className="w-3.5 h-3.5 text-slate-600" />
+                    <span>Upload Photos</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsCameraOpen(true)}
+                    className="px-3.5 py-2 rounded-lg bg-black hover:bg-zinc-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Capture with Camera</span>
+                  </button>
+                </div>
 
                 <div className="pt-3 border-t border-slate-200/80">
                   <span className="text-[10px] uppercase font-bold text-slate-400 block mb-2 tracking-wider">
@@ -740,6 +774,13 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
           </div>
         </form>
       </div>
+
+      <CameraCaptureModal
+        isOpen={isCameraOpen}
+        onClose={() => setIsCameraOpen(false)}
+        onCapture={(capturedFile) => processBatchImages([capturedFile])}
+        title="Capture Field Issue Photo"
+      />
     </div>
   );
 };

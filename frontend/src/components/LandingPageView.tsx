@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { Footer } from './Footer';
 import { UserProfile } from '../types';
+import { CameraCaptureModal } from './CameraCaptureModal';
 
 interface LandingPageViewProps {
   onNavigateToLogin: () => void;
@@ -102,6 +103,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   const [showLocationMenu, setShowLocationMenu] = useState(false);
   const [showIssueMenu, setShowIssueMenu] = useState(false);
   const [attachedEvidenceName, setAttachedEvidenceName] = useState<string | null>(null);
+  const [isHeroCameraOpen, setIsHeroCameraOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState('Today');
   const [selectedTime, setSelectedTime] = useState('Immediate dispatch');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -420,9 +422,9 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                         />
                         <button
                           type="button"
-                          onClick={() => fileInputRef.current?.click()}
-                          title="Attach field photo evidence"
-                          aria-label="Attach field photo evidence"
+                          onClick={() => setIsHeroCameraOpen(true)}
+                          title="Capture field photo evidence with camera"
+                          aria-label="Capture field photo evidence with camera"
                           className={`p-1.5 rounded-md border transition-colors cursor-pointer ${
                             attachedEvidenceName
                               ? 'bg-zinc-900 border-zinc-900 text-white'
@@ -996,6 +998,13 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
         onNavigateToLogin={onNavigateToLogin}
+      />
+
+      <CameraCaptureModal
+        isOpen={isHeroCameraOpen}
+        onClose={() => setIsHeroCameraOpen(false)}
+        onCapture={(file) => setAttachedEvidenceName(file.name)}
+        title="Capture Field Issue Photo"
       />
     </div>
   );

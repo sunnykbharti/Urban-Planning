@@ -35,6 +35,7 @@ import {
 import { LeafletCampusMap } from './LeafletCampusMap';
 import { samplePhotos } from '../data/mockData';
 import { resolveMediaUrl } from '../api/client';
+import { CameraCaptureModal } from './CameraCaptureModal';
 
 interface BvgWorkerDashboardProps {
   reports: MaintenanceReport[];
@@ -75,6 +76,7 @@ export const BvgWorkerDashboard: React.FC<BvgWorkerDashboardProps> = ({
   const [isAiComparing, setIsAiComparing] = useState<boolean>(false);
   const [aiResult, setAiResult] = useState<AiCleanupComparison | null>(null);
   const [verificationNote, setVerificationNote] = useState<string>('');
+  const [isCameraOpen, setIsCameraOpen] = useState<boolean>(false);
 
   // Reassignment Modal States
   const [ticketToReassign, setTicketToReassign] = useState<MaintenanceReport | null>(null);
@@ -732,25 +734,36 @@ export const BvgWorkerDashboard: React.FC<BvgWorkerDashboardProps> = ({
                         </button>
                       </>
                     ) : (
-                      <div className="text-center p-3">
-                        <Upload className="w-6 h-6 text-slate-400 mx-auto mb-1" />
-                        <span className="text-xs text-slate-500 font-medium block">Upload or select clean proof photo</span>
-                        <label className="mt-2 inline-block px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg cursor-pointer">
-                          <span>Browse Device</span>
-                          <input 
-                            type="file" 
-                            accept="image/*" 
-                            className="sr-only" 
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (file) {
-                                const r = new FileReader();
-                                r.onload = (ev) => { if (ev.target?.result) setAfterImage(ev.target.result as string); };
-                                r.readAsDataURL(file);
-                              }
-                            }}
-                          />
-                        </label>
+                      <div className="text-center p-3 space-y-2">
+                        <Upload className="w-6 h-6 text-slate-400 mx-auto" />
+                        <span className="text-xs text-slate-500 font-medium block">Upload or capture clean proof photo</span>
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          <label className="inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-semibold rounded-lg cursor-pointer">
+                            <Upload className="w-3 h-3" />
+                            <span>Browse Device</span>
+                            <input 
+                              type="file" 
+                              accept="image/*" 
+                              className="sr-only" 
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  const r = new FileReader();
+                                  r.onload = (ev) => { if (ev.target?.result) { setAfterImage(ev.target.result as string); setAiResult(null); } };
+                                  r.readAsDataURL(file);
+                                }
+                              }}
+                            />
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => setIsCameraOpen(true)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-black hover:bg-zinc-800 text-white text-xs font-semibold rounded-lg cursor-pointer transition-colors"
+                          >
+                            <Camera className="w-3 h-3" />
+                            <span>Capture Camera</span>
+                          </button>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -1013,6 +1026,21 @@ export const BvgWorkerDashboard: React.FC<BvgWorkerDashboardProps> = ({
           </div>
         </div>
       )}
+      <CameraCaptureModal
+        isOpen={isCameraOpen}
+        onClose={() => setIsCameraOpen(false)}
+        onCapture={(capturedFile) => {
+          const r = new FileReader();
+          r.onload = (ev) => {
+            if (ev.target?.result) {
+              setAfterImage(ev.target.result as string);
+              setAiResult(null);
+            }
+          };
+          r.readAsDataURL(capturedFile);
+        }}
+        title="Capture After-Cleanup Proof Photo"
+      />
     </div>
   );
 };
