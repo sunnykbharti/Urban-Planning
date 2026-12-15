@@ -57,33 +57,21 @@ except Exception as e:
 DETECTION_CLASSES = [
     {
         "id": "bin_empty",
-        "label": "Clean Areas",
-        "description": "Sanitary clean environment, unlittered floor/pavement, or serviceable empty bin",
+        "label": "Clean",
+        "description": "Sanitary clean environment, unlittered floor/pavement, clear drain, or serviceable bin",
         "defaultSeverity": "NORMAL"
     },
     {
-        "id": "litter_pile",
-        "label": "Garbage",
-        "description": "Uncontained solid waste, plastic bottles, wrappers, or scattered trash piles",
-        "defaultSeverity": "MEDIUM"
-    },
-    {
-        "id": "overflow",
-        "label": "Bin Overflow",
-        "description": "Garbage spilling over receptacle brim onto ground",
+        "id": "garbage_overflow",
+        "label": "Garbage / Overflow Bin",
+        "description": "Uncontained solid waste, scattered litter piles, or overflowing waste receptacles",
         "defaultSeverity": "HIGH"
     },
     {
-        "id": "blocked_drain",
-        "label": "Drainage",
-        "description": "Drain grate, nullah or sewer clogged with silt & solid waste",
+        "id": "drainage_waterlogging",
+        "label": "Drainage / Waterlogging",
+        "description": "Blocked storm drain, clogged sewer grate, or stagnant surface waterlogging",
         "defaultSeverity": "CRITICAL"
-    },
-    {
-        "id": "waterlogging",
-        "label": "Waterlogging",
-        "description": "Stagnant rainwater, flooded walkway, or road puddle accumulation",
-        "defaultSeverity": "HIGH"
     }
 ]
 
@@ -96,10 +84,8 @@ SAMPLE_SOURCES = [
 
 BULK_DENSITY_MAP = {
     "bin_empty": 0.0,
-    "litter_pile": 90.0,
-    "overflow": 125.0,
-    "blocked_drain": 260.0,
-    "waterlogging": 180.0
+    "garbage_overflow": 110.0,
+    "drainage_waterlogging": 220.0,
 }
 
 # COCO object classification mappings
@@ -228,7 +214,7 @@ def _try_gemini_vision(image_path: str, api_key: str) -> Optional[Dict[str, Any]
             "{\n"
             '  "isGarbageDetected": boolean,\n'
             '  "detectedEnvironment": "Campus Pathway / Lawn" | "Urban Street / Road" | "University Classroom / Lab" | "Drainage / Canal" | "Corridor / Quad" | "Washroom / Restroom" | "Public Area",\n'
-            '  "primaryClass": "bin_empty" | "litter_pile" | "overflow" | "blocked_drain" | "waterlogging",\n'
+            '  "primaryClass": "bin_empty" | "garbage_overflow" | "drainage_waterlogging",\n'
             '  "classLabel": "Concise descriptive title (e.g. Municipal Litter Pile or Clean Pathway)",\n'
             '  "confidence": number between 0.88 and 0.99,\n'
             '  "severity": "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "NORMAL",\n'
@@ -584,7 +570,8 @@ def analyze_garbage_image(
             ml_result = None
 
     # Immediate Clean Guard: If ML pipeline verifies with certainty that this is a clean area or upright dustbin
-    if ml_result and ml_result.get("primaryClass") == "bin_empty" and not ml_result.get("isGarbageDetected", True) and float(ml_result.get("confidence", 0.0)) >= 0.50:
+    clean_conf_floor = min(0.50, 1.0 - float(getattr(_waste_ml_pipeline, "issue_threshold", 0.50)))
+    if ml_result and ml_result.get("primaryClass") == "bin_empty" and not ml_result.get("isGarbageDetected", True) and float(ml_result.get("confidence", 0.0)) >= clean_conf_floor:
         return {
             "isGarbageDetected": False,
             "confidence": round(float(ml_result.get("confidence", 0.98)), 2),
@@ -676,7 +663,7 @@ def analyze_garbage_image(
     norm_top_label = top_scene_label.lower().replace(' ', '_')
 
     is_drain_scene = (
-        (ml_result is not None and ml_result.get("primaryClass") == "blocked_drain") or (
+        (ml_result is not None and ml_result.get("primaryClass") == "drainage_waterlogging") or (
             not has_plastic_bag and
             not has_trash_can and
             norm_top_label not in CLEAN_CAMPUS_SCENES and
@@ -905,7 +892,7 @@ def analyze_garbage_image(
 
     # E. DECISION SYNTHESIS
     has_unwanted_items = len(unwanted_detections) > 0
-    ml_confirms_issue = bool(ml_result and ml_result.get("primaryClass") in ["blocked_drain", "waterlogging", "overflow", "litter_pile"])
+    ml_confirms_issue = bool(ml_result and ml_result.get("primaryClass") in ["drainage_waterlogging", "garbage_overflow"])
     is_waste_confirmed = has_unwanted_items or has_dense_waste_clutter or (has_trash_can and len(waste_patches) >= 1) or ml_confirms_issue
 
     # Case 1: Surface / Room is completely Clean (No unwanted items, no dense clutter)
@@ -961,34 +948,20 @@ def analyze_garbage_image(
             "aiSummary": f"AI Scene Decomposition identified: {context_desc}. Zero uncontained litter, dried leaves, or unwanted objects detected. Area is clean and orderly."
         }
 
-    # Case 2: Litter / Unwanted Items / Waterlogging / Drain Detected
-    if ml_result and ml_result.get("primaryClass") == "blocked_drain":
-        primary_class = "blocked_drain"
-        class_label = "Blocked Storm Drain / Drainage Problem"
-    elif ml_result and ml_result.get("primaryClass") == "waterlogging":
-        primary_class = "waterlogging"
-        class_label = "Campus Waterlogging / Standing Water"
-    elif ml_result and ml_result.get("primaryClass") == "overflow":
-        primary_class = "overflow"
-        class_label = "Bin Overflow / Uncontained Waste"
-    elif ml_result and ml_result.get("primaryClass") == "litter_pile":
-        primary_class = "litter_pile"
-        class_label = "Municipal Litter Pile / Solid Waste"
+    # Case 2: Garbage / Overflow Bin OR Drainage / Waterlogging Detected
+    ml_sub = (ml_result or {}).get("subClass", "")
+    if ml_result and ml_result.get("primaryClass") == "drainage_waterlogging":
+        primary_class = "drainage_waterlogging"
+        class_label = "Drainage / Waterlogging"
+    elif ml_result and ml_result.get("primaryClass") == "garbage_overflow":
+        primary_class = "garbage_overflow"
+        class_label = "Garbage / Overflow Bin"
     elif is_drain_scene or "drain" in notes_lower or "canal" in notes_lower or "water" in notes_lower or "clog" in notes_lower or top_scene_label in ['submarine', 'cannon', 'pole', 'drain']:
-        primary_class = "blocked_drain"
-        class_label = "Blocked Storm Drain / Drainage Canal Waste"
-    elif has_trash_can and (has_dense_waste_clutter or any(d["weightShareKg"] > 0.3 for d in unwanted_detections)):
-        primary_class = "overflow"
-        class_label = "Bin Overflow / Uncontained Waste"
+        primary_class = "drainage_waterlogging"
+        class_label = "Drainage / Waterlogging"
     else:
-        primary_class = "litter_pile"
-        unwanted_names = list(dict.fromkeys([d.get("name", d["label"].split(" (")[0]) for d in unwanted_detections]))
-        if "Dried Leaves / Plant Litter" in unwanted_names:
-            class_label = "Campus Corridor Debris (Dried Leaves & Litter)"
-        elif "Plastic / Beverage Bottle" in unwanted_names or has_plastic_bag:
-            class_label = "Campus Litter (Plastic & Solid Waste)"
-        else:
-            class_label = f"Campus Litter ({unwanted_names[0] if unwanted_names else 'Municipal Litter Pile'})"
+        primary_class = "garbage_overflow"
+        class_label = "Garbage / Overflow Bin"
 
     # Assemble Bounding Boxes: Unwanted litter items FIRST, then context environment items
     final_boxes = []
@@ -1041,27 +1014,10 @@ def analyze_garbage_image(
     clutter_count = len(waste_patches)
 
     if not unwanted_detections and not waste_patches:
-        if primary_class == "blocked_drain":
-            final_boxes.insert(0, {
-                "id": "bbox-drain-1",
-                "label": "Blocked Storm Drain / Silt & Debris",
-                "category": "drain",
-                "confidence": round(float(ml_result.get("confidence", 0.96)) if ml_result else 0.96, 2),
-                "box": {"ymin": 0.20, "xmin": 0.15, "ymax": 0.85, "xmax": 0.85},
-                "color": "#ef4444",
-                "weightShareKg": 18.0
-            })
-            weight_kg = 18.0
-            spread_area_sqm = 2.0
-            volume_m3 = 0.5
-            volume_liters = 500
-            severity = "CRITICAL"
-            sla_minutes = 30
-            crew = "Rapid Response Desilting & SWM Crew (3-4 Workers + Tipper Truck)"
-        elif primary_class == "waterlogging":
+        if primary_class == "drainage_waterlogging" and ml_sub == "waterlogging":
             final_boxes.insert(0, {
                 "id": "bbox-waterlog-1",
-                "label": "Waterlogging / Standing Water Accumulation",
+                "label": "Drainage / Standing Water Accumulation",
                 "category": "drain",
                 "confidence": round(float(ml_result.get("confidence", 0.94)) if ml_result else 0.94, 2),
                 "box": {"ymin": 0.40, "xmin": 0.10, "ymax": 0.92, "xmax": 0.90},
@@ -1075,10 +1031,27 @@ def analyze_garbage_image(
             severity = "HIGH"
             sla_minutes = 45
             crew = "Stormwater Pumping & Drainage Crew (De-watering Pump + Sweeper)"
-        elif primary_class == "overflow":
+        elif primary_class == "drainage_waterlogging":
+            final_boxes.insert(0, {
+                "id": "bbox-drain-1",
+                "label": "Blocked Storm Drain / Drainage Waterlogging",
+                "category": "drain",
+                "confidence": round(float(ml_result.get("confidence", 0.96)) if ml_result else 0.96, 2),
+                "box": {"ymin": 0.20, "xmin": 0.15, "ymax": 0.85, "xmax": 0.85},
+                "color": "#ef4444",
+                "weightShareKg": 18.0
+            })
+            weight_kg = 18.0
+            spread_area_sqm = 2.0
+            volume_m3 = 0.5
+            volume_liters = 500
+            severity = "CRITICAL"
+            sla_minutes = 30
+            crew = "Rapid Response Desilting & SWM Crew (3-4 Workers + Tipper Truck)"
+        elif ml_sub == "overflow" or has_trash_can:
             final_boxes.insert(0, {
                 "id": "bbox-overflow-1",
-                "label": "Bin Overflow / Uncontained Waste",
+                "label": "Garbage / Bin Overflow Waste",
                 "category": "litter",
                 "confidence": round(float(ml_result.get("confidence", 0.95)) if ml_result else 0.95, 2),
                 "box": {"ymin": 0.20, "xmin": 0.20, "ymax": 0.85, "xmax": 0.80},
@@ -1095,7 +1068,7 @@ def analyze_garbage_image(
         else:
             final_boxes.insert(0, {
                 "id": "bbox-litter-1",
-                "label": "Municipal Litter / Solid Waste",
+                "label": "Garbage / Solid Waste Pile",
                 "category": "litter",
                 "confidence": round(float(ml_result.get("confidence", 0.95)) if ml_result else 0.95, 2),
                 "box": {"ymin": 0.30, "xmin": 0.15, "ymax": 0.85, "xmax": 0.85},
@@ -1109,15 +1082,7 @@ def analyze_garbage_image(
             severity = "MEDIUM"
             sla_minutes = 30
             crew = "Sanitation Beat Sweepers (Housekeeping Sweeper with Broom & Bin)"
-    elif primary_class == "blocked_drain":
-        weight_kg = max(round(clutter_count * 3.5 + 4.0, 1), 18.0)
-        spread_area_sqm = max(round(clutter_count * 0.45 + 1.2, 2), 2.0)
-        volume_m3 = round(spread_area_sqm * 0.35, 2)
-        volume_liters = int(volume_m3 * 1000)
-        severity = "CRITICAL"
-        sla_minutes = 30
-        crew = "Rapid Response Desilting & SWM Crew (3-4 Workers + Tipper Truck)"
-    elif primary_class == "waterlogging":
+    elif primary_class == "drainage_waterlogging" and ml_sub == "waterlogging":
         weight_kg = 0.0
         spread_area_sqm = max(round(clutter_count * 0.8 + 3.0, 2), 4.5)
         volume_m3 = round(spread_area_sqm * 0.15, 2)
@@ -1125,6 +1090,14 @@ def analyze_garbage_image(
         severity = "HIGH"
         sla_minutes = 45
         crew = "Stormwater Pumping & Drainage Crew (De-watering Pump + Sweeper)"
+    elif primary_class == "drainage_waterlogging":
+        weight_kg = max(round(clutter_count * 3.5 + 4.0, 1), 18.0)
+        spread_area_sqm = max(round(clutter_count * 0.45 + 1.2, 2), 2.0)
+        volume_m3 = round(spread_area_sqm * 0.35, 2)
+        volume_liters = int(volume_m3 * 1000)
+        severity = "CRITICAL"
+        sla_minutes = 30
+        crew = "Rapid Response Desilting & SWM Crew (3-4 Workers + Tipper Truck)"
     elif clutter_count >= 8:
         # Extreme municipal heap / clogged canal
         weight_kg = round(clutter_count * 3.5 + 4.0, 1)
@@ -1134,7 +1107,7 @@ def analyze_garbage_image(
         severity = "CRITICAL"
         sla_minutes = 30
         crew = "Rapid Response Desilting & SWM Crew (3-4 Workers + Tipper Truck)"
-    elif clutter_count >= 3 or primary_class == "overflow":
+    elif clutter_count >= 3 or ml_sub == "overflow":
         weight_kg = round(clutter_count * 2.2 + 2.5, 1)
         spread_area_sqm = round(clutter_count * 0.35 + 0.8, 2)
         volume_m3 = round(spread_area_sqm * 0.25, 2)
@@ -1158,14 +1131,12 @@ def analyze_garbage_image(
     unwanted_names = list(dict.fromkeys([d.get("name", d["label"].split(" (")[0]) for d in unwanted_detections]))
     env_names = list(dict.fromkeys([d.get("name", d["label"].split(" (")[0]) for d in env_detections]))
 
-    if primary_class == "blocked_drain":
-        ai_summary = f"Computer Vision verified: Drainage infrastructure blockage / silt buildup (~{weight_kg} kg). Dispatched to {crew} under {sla_minutes} min SLA."
-    elif primary_class == "waterlogging":
-        ai_summary = f"Computer Vision verified: Standing surface water / road waterlogging (~{spread_area_sqm} sq.m, ~{volume_liters} L). Dispatched to {crew} under {sla_minutes} min SLA."
-    elif primary_class == "overflow":
-        ai_summary = f"Computer Vision verified: Waste receptacle overflowing (~{weight_kg} kg). Dispatched to {crew} under {sla_minutes} min SLA."
+    if primary_class == "drainage_waterlogging":
+        ai_summary = f"Computer Vision verified: Drainage blockage / waterlogging defect (~{spread_area_sqm} sq.m, ~{volume_liters} L). Dispatched to {crew} under {sla_minutes} min SLA."
+    elif ml_sub == "overflow":
+        ai_summary = f"Computer Vision verified: Garbage / overflowing waste bin (~{weight_kg} kg). Dispatched to {crew} under {sla_minutes} min SLA."
     else:
-        ai_summary = f"Computer Vision verified: Uncontained solid waste / litter detected (~{weight_kg} kg). Dispatched to {crew} under {sla_minutes} min SLA."
+        ai_summary = f"Computer Vision verified: Uncontained solid waste / garbage (~{weight_kg} kg). Dispatched to {crew} under {sla_minutes} min SLA."
 
     return {
         "isGarbageDetected": True,
@@ -1183,7 +1154,7 @@ def analyze_garbage_image(
             "spreadAreaSqM": spread_area_sqm,
             "pileDepthCm": 10 if severity == "LOW" else 20,
             "pileSeverity": severity,
-            "binFillLevelPct": 135 if primary_class == "overflow" else None,
+            "binFillLevelPct": 135 if (primary_class == "garbage_overflow" and ml_sub == "overflow") else None,
             "compositionBreakdown": [
                 {"item": "Plastic Bottles & Packaging", "percentage": 48},
                 {"item": "Discarded Paper & Notes", "percentage": 32},
@@ -1212,15 +1183,16 @@ def analyze_garbage_image(
 
 def simulate_detection(
     source_type: str = "DRONE_SWEEP",
-    target_class: str = "litter_pile",
+    target_class: str = "garbage_overflow",
     image_url: str = None
 ) -> Dict[str, Any]:
-    matched_class = next((c for c in DETECTION_CLASSES if c["id"] == target_class), DETECTION_CLASSES[2])
+    norm_target = ml_classifier.normalize_public_class(target_class) if _waste_ml_pipeline or "ml_classifier" in globals() else target_class
+    matched_class = next((c for c in DETECTION_CLASSES if c["id"] == norm_target), DETECTION_CLASSES[1])
     confidence = round(random.uniform(0.91, 0.98), 2)
     volume_m3 = round(random.uniform(0.02, 0.15), 3)
-    density = BULK_DENSITY_MAP.get(target_class, 90.0)
+    density = BULK_DENSITY_MAP.get(matched_class["id"], 110.0)
     weight_kg = round(volume_m3 * density, 2)
-    weight_kg = max(0.2, weight_kg)
+    weight_kg = max(0.2, weight_kg) if matched_class["id"] != "bin_empty" else 0.0
 
     return {
         "detectionClass": matched_class["id"],

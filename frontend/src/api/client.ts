@@ -14,7 +14,8 @@ import {
   GarbageDetectionResult,
   EstimatedAmount,
   DeveloperStats,
-  DeveloperFeedbackEntry
+  DeveloperFeedbackEntry,
+  normalizeCategory
 } from '../types';
 
 const getApiBaseUrl = (): string => {
@@ -173,7 +174,7 @@ Only set isGarbageDetected to true if there is actual, genuine visible garbage o
 Return ONLY valid JSON matching this schema:
 {
   "isGarbageDetected": boolean,
-  "primaryClass": "bin_empty" | "litter_pile" | "overflow" | "blocked_drain" | "waterlogging",
+  "primaryClass": "bin_empty" | "garbage_overflow" | "drainage_waterlogging",
   "classLabel": "concise title",
   "confidence": number between 0.88 and 0.99,
   "severity": "CRITICAL" | "HIGH" | "MEDIUM" | "LOW" | "NORMAL",
@@ -230,7 +231,7 @@ Return ONLY valid JSON matching this schema:
                     const volumeM3 = Number(parsed.estimatedVolumeM3 || (isWaste ? 0.05 : 0));
                     const spreadAreaSqM = Number(parsed.spreadAreaSqM || (isWaste ? 0.8 : 0));
                     const severity = parsed.severity || (isWaste ? 'MEDIUM' : 'NORMAL');
-                    const primClass: DetectionClass = parsed.primaryClass || (isWaste ? 'litter_pile' : 'bin_empty');
+                    const primClass: DetectionClass = normalizeCategory(parsed.primaryClass || (isWaste ? 'garbage_overflow' : 'bin_empty'));
 
                     const boxes = (parsed.boundingBoxes || []).map((b: any, idx: number) => ({
                       id: `bbox-gemini-client-${idx + 1}`,
@@ -255,7 +256,7 @@ Return ONLY valid JSON matching this schema:
                         volumeLiters: Math.round(volumeM3 * 1000),
                         spreadAreaSqM,
                         pileSeverity: severity,
-                        binFillLevelPct: primClass === 'overflow' ? 130 : null,
+                        binFillLevelPct: primClass === 'garbage_overflow' ? 120 : null,
                         compositionBreakdown: isWaste ? [
                           { item: 'Plastic Packaging & Bottles', percentage: 45 },
                           { item: 'Discarded Paper Scrap', percentage: 35 },
@@ -408,18 +409,12 @@ Return ONLY valid JSON matching this schema:
           return;
         }
 
-        let primaryClass: DetectionClass = 'overflow';
-        let classLabel = 'Bin Overflow';
+        let primaryClass: DetectionClass = 'garbage_overflow';
+        let classLabel = 'Garbage / Overflow Bin';
 
-        if (hasDrainKeywords) {
-          primaryClass = 'blocked_drain';
-          classLabel = 'Blocked Storm Drain / Drainage Problem';
-        } else if (lowerName.includes('waterlog') || lowerName.includes('flood') || lowerName.includes('puddle')) {
-          primaryClass = 'waterlogging';
-          classLabel = 'Campus Waterlogging / Standing Water';
-        } else if (lowerName.includes('litter') || lowerName.includes('scatter') || lowerName.includes('plastic') || edgeVariance > 20.0) {
-          primaryClass = 'litter_pile';
-          classLabel = 'Municipal Litter Pile / Garbage';
+        if (hasDrainKeywords || lowerName.includes('waterlog') || lowerName.includes('flood') || lowerName.includes('puddle')) {
+          primaryClass = 'drainage_waterlogging';
+          classLabel = 'Drainage / Waterlogging';
         }
 
         // Amount estimation modeling
@@ -430,34 +425,20 @@ Return ONLY valid JSON matching this schema:
         let slaMinutes = 60;
         let recommendedCrew = 'Sanitation Beat Alpha (2 Workers + Bin Cart)';
 
-        if (primaryClass === 'overflow') {
-          volumeM3 = +(0.25 + Math.random() * 0.25).toFixed(2);
-          weightKg = +(volumeM3 * 125).toFixed(1);
-          spreadAreaSqM = +(volumeM3 * 4.8).toFixed(1);
+        if (primaryClass === 'drainage_waterlogging') {
+          volumeM3 = +(0.3 + Math.random() * 0.3).toFixed(2);
+          weightKg = +(volumeM3 * 220).toFixed(1);
+          spreadAreaSqM = +(volumeM3 * 4.0).toFixed(1);
+          severity = 'CRITICAL';
+          slaMinutes = 30;
+          recommendedCrew = 'Rapid Desilting & Stormwater Pumping Crew';
+        } else {
+          volumeM3 = +(0.2 + Math.random() * 0.25).toFixed(2);
+          weightKg = +(volumeM3 * 110).toFixed(1);
+          spreadAreaSqM = +(volumeM3 * 5.2).toFixed(1);
           severity = weightKg > 20 ? 'CRITICAL' : 'HIGH';
           slaMinutes = 60;
           recommendedCrew = 'Sanitation Beat Alpha (2 Workers + Wheeled Bin Cart & Rake)';
-        } else if (primaryClass === 'blocked_drain') {
-          volumeM3 = +(0.3 + Math.random() * 0.3).toFixed(2);
-          weightKg = +(volumeM3 * 280).toFixed(1);
-          spreadAreaSqM = +(volumeM3 * 3.5).toFixed(1);
-          severity = 'CRITICAL';
-          slaMinutes = 30;
-          recommendedCrew = 'Rapid Desilting Unit (3 Workers + Suction Grab Tool)';
-        } else if (primaryClass === 'waterlogging') {
-          volumeM3 = +(0.35 + Math.random() * 0.3).toFixed(2);
-          weightKg = 0.0;
-          spreadAreaSqM = 4.5;
-          severity = 'HIGH';
-          slaMinutes = 45;
-          recommendedCrew = 'Stormwater Pumping & Drainage Crew';
-        } else {
-          volumeM3 = +(0.12 + Math.random() * 0.2).toFixed(2);
-          weightKg = +(volumeM3 * 95).toFixed(1);
-          spreadAreaSqM = +(volumeM3 * 6.5).toFixed(1);
-          severity = 'MEDIUM';
-          slaMinutes = 120;
-          recommendedCrew = 'Routine Beat Sweepers (1-2 Workers + Broom & Bin)';
         }
 
         const confidence = 0.94;
@@ -466,9 +447,9 @@ Return ONLY valid JSON matching this schema:
           volumeM3,
           volumeLiters: Math.round(volumeM3 * 1000),
           spreadAreaSqM,
-          pileDepthCm: primaryClass === 'overflow' ? 35 : 18,
+          pileDepthCm: primaryClass === 'garbage_overflow' ? 30 : 18,
           pileSeverity: severity,
-          binFillLevelPct: primaryClass === 'overflow' ? 130 : null,
+          binFillLevelPct: primaryClass === 'garbage_overflow' ? 120 : null,
           compositionBreakdown: [
             { item: 'Single-use Plastics & Bottles', percentage: 44 },
             { item: 'Food Packaging & Organic Scrap', percentage: 32 },
@@ -549,7 +530,7 @@ Return ONLY valid JSON matching this schema:
 
 export async function resolveAuthorityAPI(
   coords: { x: number; y: number },
-  detectionClass: DetectionClass = 'overflow',
+  detectionClass: DetectionClass = 'garbage_overflow',
   severity?: string
 ): Promise<AuthorityResolution> {
   try {
@@ -586,7 +567,7 @@ export async function resolveAuthorityAPI(
       lead: 'Ramesh Kumar'
     },
     severity: severity || 'high',
-    slaMinutes: detectionClass === 'blocked_drain' ? 30 : 60,
+    slaMinutes: detectionClass === 'drainage_waterlogging' ? 30 : 60,
     deadlineAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
     resolutionPath: [
       `Coordinates (${coords.x}%, ${coords.y}%)`,
@@ -604,7 +585,9 @@ export async function createIncidentAPI(payload: {
   title: string;
   description?: string;
   category?: ReportCategory;
+  location?: string;
   coordinates: { x: number; y: number };
+  gps?: { latitude: number; longitude: number };
   detectionClass: DetectionClass;
   sourceType?: SensorSourceType;
   imageUrl?: string;

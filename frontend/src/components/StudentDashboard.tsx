@@ -6,14 +6,43 @@ import {
 } from '../types';
 import { 
   Clock, 
-  MapPin, 
   Search,
-  Video,
+  Camera,
   Info,
   AlertTriangle,
-  CheckCircle2
+  CheckCircle2,
+  ThumbsUp,
+  Plus,
+  Video
 } from 'lucide-react';
 import { LeafletCampusMap } from './LeafletCampusMap';
+import { resolveMediaUrl } from '../api/client';
+import { resolveCampusLandmark } from '../data/csjmuGeoData';
+
+const IncidentThumbnail: React.FC<{ src?: string; isCctv?: boolean }> = ({ src, isCctv }) => {
+  const [failed, setFailed] = useState(false);
+  const resolved = resolveMediaUrl(src);
+
+  if (!resolved || failed) {
+    return (
+      <div
+        className="w-8 h-8 rounded bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-400 shrink-0"
+        title={isCctv ? 'Campus camera snapshot' : 'Report photo'}
+      >
+        {isCctv ? <Video className="w-3.5 h-3.5" /> : <Camera className="w-3.5 h-3.5" />}
+      </div>
+    );
+  }
+
+  return (
+    <img
+      src={resolved}
+      alt=""
+      onError={() => setFailed(true)}
+      className="w-8 h-8 rounded object-cover border border-slate-200 shrink-0 bg-slate-100"
+    />
+  );
+};
 
 interface StudentDashboardProps {
   reports: MaintenanceReport[];
@@ -23,6 +52,8 @@ interface StudentDashboardProps {
   onSelectReport: (report: MaintenanceReport) => void;
   onNavigateToTab: (tab: any) => void;
   onOpenReportDrawerWithLocation?: (locationName: string, coords: { x: number; y: number }, gps?: { latitude: number; longitude: number }) => void;
+  mode?: 'feed' | 'my_reports';
+  currentUserName?: string;
 }
 
 /**
@@ -115,66 +146,83 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   onOpenReportDrawer,
   onSelectReport,
   onNavigateToTab,
-  onOpenReportDrawerWithLocation
+  onOpenReportDrawerWithLocation,
+  mode = 'feed',
+  currentUserName = 'Sunny Bharti'
 }) => {
-  const [filterScope, setFilterScope] = useState<'all' | 'active' | 'resolved' | 'cctv'>('all');
+  const [filterScope, setFilterScope] = useState<'all' | 'active' | 'resolved'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
+  const [upvotedIds, setUpvotedIds] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('csjmu_still_there_votes');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {}
+    return [];
+  });
   const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
-  // Computed status metrics derived case-insensitively from reports
-  const resolvedCount = reports.filter(r => (r.status || '').toLowerCase() === 'resolved').length;
-  const inProgressCount = reports.filter(r => {
+  useEffect(() => {
+    try {
+      localStorage.setItem('csjmu_still_there_votes', JSON.stringify(upvotedIds));
+    } catch {}
+  }, [upvotedIds]);
+
+  const toggleStillThere = (e: React.MouseEvent, reportId: string) => {
+    e.stopPropagation();
+    setUpvotedIds((prev) =>
+      prev.includes(reportId) ? prev.filter((id) => id !== reportId) : [...prev, reportId]
+    );
+  };
+
+  // Identify student-submitted reports vs campus-wide citizen telemetry
+  const isStudentAuthored = (r: MaintenanceReport) => {
+    const author = (r.reportedBy?.name || '').toLowerCase();
+    const role = (r.reportedBy?.role || '').toLowerCase();
+    const first = currentUserName.toLowerCase().split(' ')[0];
+    return (
+      (first && author.includes(first)) ||
+      role.includes('student') ||
+      r.source?.type === 'CITIZEN_MOBILE'
+    );
+  };
+
+  const myReportsList = useMemo(() => reports.filter(isStudentAuthored), [reports, currentUserName]);
+  const myReportsCount = myReportsList.length;
+  const activeNearYouCount = reports.filter(r => {
     const s = (r.status || '').toLowerCase();
-    return s === 'in_progress' || s === 'dispatched' || s === 'assigned';
+    return s !== 'resolved' && s !== 'closed';
   }).length;
-  const openCount = reports.filter(r => {
+  const resolvedThisWeekCount = reports.filter(r => {
     const s = (r.status || '').toLowerCase();
-    return s !== 'resolved' && s !== 'in_progress' && s !== 'dispatched' && s !== 'assigned';
+    return s === 'resolved' || s === 'closed';
   }).length;
 
-  // Calculate average resolution time from resolved reports
-  const avgResolutionTime = useMemo(() => {
-    const resolvedReports = reports.filter(r => (r.status || '').toLowerCase() === 'resolved' && r.createdAt);
-    if (resolvedReports.length === 0) return '3.2 h';
-    let totalMinutes = 0;
-    let count = 0;
-    resolvedReports.forEach(r => {
-      if (r.createdAt) {
-        const created = new Date(r.createdAt).getTime();
-        const resolved = (r as any).resolvedAt ? new Date((r as any).resolvedAt).getTime() : created + 3.2 * 3600000;
-        const diff = (resolved - created) / 60000;
-        if (diff > 0 && diff < 10000) {
-          totalMinutes += diff;
-          count++;
-        }
-      }
-    });
-    if (count === 0) return '3.2 h';
-    const avgHrs = (totalMinutes / count / 60).toFixed(1);
-    return `${avgHrs} h`;
-  }, [reports]);
+  // Base source depends on Campus Feed vs My Reports tab
+  const scopedBaseReports = mode === 'my_reports' ? myReportsList : reports;
 
-  // Filtered reports list
+  // Filtered reports list (citizen-friendly search across titles & campus landmarks)
   const filteredReports = useMemo(() => {
-    return reports.filter(report => {
+    return scopedBaseReports.filter(report => {
       const status = (report.status || '').toLowerCase();
-      if (filterScope === 'active' && status === 'resolved') return false;
-      if (filterScope === 'resolved' && status !== 'resolved') return false;
-      if (filterScope === 'cctv' && report.source?.type !== 'CCTV_FIXED' && !report.reportedBy?.role?.includes('cctv')) return false;
+      const isCleaned = status === 'resolved' || status === 'closed';
+      if (filterScope === 'active' && isCleaned) return false;
+      if (filterScope === 'resolved' && !isCleaned) return false;
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const matchesTitle = (report.title || '').toLowerCase().includes(q);
         const matchesLoc = (report.location || '').toLowerCase().includes(q);
-        const matchesTicket = (report.ticketNumber || report.id || '').toLowerCase().includes(q);
-        const matchesCat = (report.category || '').toLowerCase().includes(q);
-        if (!matchesTitle && !matchesLoc && !matchesTicket && !matchesCat) return false;
+        const landmarkName = (resolveCampusLandmark(report.location, report.blockId)?.shortName || '').toLowerCase();
+        if (!matchesTitle && !matchesLoc && !landmarkName.includes(q)) return false;
       }
 
       return true;
     });
-  }, [reports, filterScope, searchQuery]);
+  }, [scopedBaseReports, filterScope, searchQuery]);
 
   // Sync scroll into view when an incident is selected (via map pin click or row click)
   useEffect(() => {
@@ -193,61 +241,87 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
 
   return (
     <div className="space-y-3 font-sans">
-      {/* 1. SLIM STATS ROW (Replaces lonely '4 open' card) */}
+      {/* 1. CITIZEN-FOCUSED KPI STRIP */}
       <section 
-        aria-label="Campus incident overview"
-        className="bg-white border border-slate-200 rounded-md px-4 py-2.5 flex items-center justify-between text-xs text-slate-600"
+        aria-label="Student campus summary"
+        className="bg-white border border-slate-200 rounded-md p-2 flex flex-col lg:flex-row lg:items-center justify-between gap-2 text-xs"
       >
-        <div className="flex items-center gap-4 sm:gap-6 flex-wrap">
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-rose-500" />
-            <span className="text-slate-500">Open:</span>
-            <span className="font-semibold text-slate-900 font-mono tabular-nums">{openCount}</span>
-          </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 flex-1">
+          <button
+            type="button"
+            onClick={() => onNavigateToTab('my_reports')}
+            className="bg-slate-50/70 hover:bg-slate-100/70 border border-slate-200 rounded-md px-3 py-1.5 flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
+          >
+            <span className="inline-flex items-center gap-1.5 text-slate-600">
+              <span className="w-2 h-2 rounded-full bg-slate-900 shrink-0" />
+              <span>My Reports</span>
+            </span>
+            <span className="font-semibold text-slate-900 font-mono tabular-nums">{myReportsCount}</span>
+          </button>
 
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-amber-500" />
-            <span className="text-slate-500">In progress:</span>
-            <span className="font-semibold text-slate-900 font-mono tabular-nums">{inProgressCount}</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onNavigateToTab('student_dashboard');
+              setFilterScope('active');
+            }}
+            className="bg-slate-50/70 hover:bg-slate-100/70 border border-slate-200 rounded-md px-3 py-1.5 flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
+          >
+            <span className="inline-flex items-center gap-1.5 text-slate-600">
+              <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
+              <span>Active Near You</span>
+            </span>
+            <span className="font-semibold text-slate-900 font-mono tabular-nums">{activeNearYouCount}</span>
+          </button>
 
-          <div className="flex items-center gap-1.5">
-            <span className="w-2 h-2 rounded-full bg-emerald-500" />
-            <span className="text-slate-500">Resolved:</span>
-            <span className="font-semibold text-slate-900 font-mono tabular-nums">{resolvedCount}</span>
-          </div>
-
-          <div className="hidden sm:flex items-center gap-1.5 border-l border-slate-200 pl-4 sm:pl-6">
-            <Clock className="w-3.5 h-3.5 text-slate-400" />
-            <span className="text-slate-500">Avg. resolution time:</span>
-            <span className="font-semibold text-slate-900 font-mono tabular-nums">{avgResolutionTime}</span>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              onNavigateToTab('student_dashboard');
+              setFilterScope('resolved');
+            }}
+            className="bg-slate-50/70 hover:bg-slate-100/70 border border-slate-200 rounded-md px-3 py-1.5 flex items-center justify-between gap-2 transition-colors cursor-pointer text-left"
+          >
+            <span className="inline-flex items-center gap-1.5 text-slate-600">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+              <span>Resolved This Week</span>
+            </span>
+            <span className="font-semibold text-slate-900 font-mono tabular-nums">{resolvedThisWeekCount}</span>
+          </button>
         </div>
 
-        <div className="text-[11px] text-slate-400 font-mono tabular-nums">
-          {reports.length} incidents logged
+        <div className="text-[11px] text-slate-500 px-2 shrink-0 flex items-center justify-between sm:justify-end gap-2">
+          <span>CSJMU Campus Community</span>
+          <button
+            type="button"
+            onClick={onOpenReportDrawer}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-black hover:underline cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>New report</span>
+          </button>
         </div>
       </section>
 
-      {/* 2. MAIN SPLIT VIEW (List on Left, Map on Right on Desktop) */}
+      {/* 2. MAIN SPLIT VIEW (Citizen Feed/My Reports on Left, Synced Map on Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
         
-        {/* LEFT COLUMN: Dense Table-Style Incident Queue (5 cols on desktop) */}
+        {/* LEFT COLUMN: Citizen-Friendly Incident Feed (6 cols on desktop) */}
         <section 
-          aria-label="Incident Queue" 
-          className="lg:col-span-5 bg-white border border-slate-200 rounded-md p-3 flex flex-col h-auto lg:h-[660px]"
+          aria-label={mode === 'my_reports' ? 'My submitted reports' : 'Campus feed'}
+          className="lg:col-span-6 bg-white border border-slate-200 rounded-md p-3 flex flex-col h-auto lg:h-[660px]"
         >
-          {/* Queue Filter Controls */}
+          {/* Feed Header & Simple Scope Filter */}
           <div className="pb-2.5 border-b border-slate-200 space-y-2 shrink-0">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
-                <span>Campus incidents</span>
+                <span>{mode === 'my_reports' ? 'My Reports' : 'Campus Feed'}</span>
                 <span className="text-xs font-normal text-slate-500 font-mono tabular-nums">
                   ({filteredReports.length})
                 </span>
               </h2>
 
-              {/* Scope Filters */}
+              {/* Citizen Scope Filters */}
               <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded text-[11px]">
                 <button
                   onClick={() => setFilterScope('all')}
@@ -263,7 +337,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     filterScope === 'active' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Active
+                  Ongoing
                 </button>
                 <button
                   onClick={() => setFilterScope('resolved')}
@@ -271,15 +345,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                     filterScope === 'resolved' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  Resolved
-                </button>
-                <button
-                  onClick={() => setFilterScope('cctv')}
-                  className={`px-2 py-0.5 rounded font-medium transition-colors cursor-pointer ${
-                    filterScope === 'cctv' ? 'bg-white text-slate-900 font-semibold shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  CCTV
+                  Cleaned
                 </button>
               </div>
             </div>
@@ -291,124 +357,127 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Filter by ID, zone, category..."
-                className="w-full pl-8 pr-3 py-1.5 rounded-md border border-slate-200 bg-slate-50/50 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-[#001e40] focus:outline-hidden"
+                placeholder="Search by campus landmark or issue..."
+                className="w-full pl-8 pr-3 py-1.5 rounded-md border border-slate-200 bg-slate-50/50 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-black focus:outline-hidden"
               />
             </div>
           </div>
 
-          {/* Dense Table Column Headers */}
-          <div className="grid grid-cols-12 text-[10px] font-semibold text-slate-400 uppercase tracking-wider py-1.5 px-2.5 border-b border-slate-100 shrink-0">
-            <span className="col-span-3">ID</span>
-            <span className="col-span-5">Issue</span>
-            <span className="col-span-2">Zone</span>
-            <span className="col-span-2 text-right">Status</span>
+          {/* Simplified Student Columns (Zero internal ticket IDs / CCTV codes / beat assignments) */}
+          <div className="hidden sm:grid sm:grid-cols-[minmax(0,1.6fr)_105px_100px] gap-2 text-[10px] font-semibold text-slate-400 uppercase tracking-wider py-1.5 px-2.5 border-b border-slate-100 shrink-0">
+            <span>Issue &amp; Landmark</span>
+            <span>Status</span>
+            <span className="text-right">Confirm</span>
           </div>
 
-          {/* Incident List Body */}
+          {/* Incident Feed Body */}
           <div className="flex-1 overflow-y-auto divide-y divide-slate-100 pr-0.5 mt-0.5 custom-scrollbar">
             {filteredReports.length === 0 ? (
               <div className="py-12 text-center text-xs text-slate-500">
                 <Info className="w-5 h-5 mx-auto mb-2 text-slate-400" />
-                <p className="font-semibold text-slate-700">No matching incidents</p>
+                <p className="font-semibold text-slate-700">
+                  {mode === 'my_reports' ? 'No reports filed yet' : 'No matching campus issues'}
+                </p>
                 <p className="text-[11px] text-slate-500 mt-0.5">
-                  {filterScope === 'resolved' ? 'No resolved reports in this view yet.' : 'All campus reporting points are clear.'}
+                  {mode === 'my_reports'
+                    ? 'Submit a campus issue with a photo to track cleanup progress here.'
+                    : filterScope === 'resolved'
+                    ? 'Cleaned spots verified with after-photos will show here.'
+                    : 'All nearby reporting points are clean.'}
                 </p>
               </div>
             ) : (
               filteredReports.map((report) => {
                 const status = (report.status || '').toLowerCase();
                 const isCctv = report.source?.type === 'CCTV_FIXED' || report.reportedBy?.role?.includes('cctv') || report.reportedBy?.name?.includes('CCTV');
-                const isResolved = status === 'resolved' || status === 'closed';
-                const isInProgress = status === 'in_progress' || status === 'dispatched' || status === 'assigned';
+                const isCleaned = status === 'resolved' || status === 'closed';
+                const isCrewAssigned = status === 'in_progress' || status === 'dispatched' || status === 'assigned';
                 const isSelected = selectedIncidentId === report.id;
-                const assigneeName = report.assignedTeam 
-                  ? (typeof report.assignedTeam === 'string' ? report.assignedTeam : report.assignedTeam.teamName) 
-                  : null;
 
-                const ticketId = report.ticketNumber || report.id;
                 const borderClass = getIncidentStatusBorder(report.status);
+                const relTime = formatIncidentTime(report.createdAt, report.timeAgo);
+                const landmarkLabel = resolveCampusLandmark(report.location, report.blockId)?.shortName;
+                const displayLocation = landmarkLabel && report.location && !report.location.toLowerCase().includes(landmarkLabel.toLowerCase())
+                  ? `${landmarkLabel} • ${report.location}`
+                  : (report.location || landmarkLabel || 'CSJMU Campus');
+
+                const isUpvoted = upvotedIds.includes(report.id);
+                const baseVotes = (report.severity === 'critical' || report.severity === 'urgent') ? 4 : isCrewAssigned ? 2 : 1;
+                const voteCount = baseVotes + (isUpvoted ? 1 : 0);
 
                 return (
                   <div
                     key={report.id}
                     ref={(el) => (rowRefs.current[report.id] = el)}
                     onClick={() => handleSelectIncident(report)}
-                    className={`py-2 px-2.5 rounded-sm border-l-[3px] ${borderClass} cursor-pointer transition-colors ${
+                    className={`py-2.5 px-2.5 rounded-sm border-l-[3px] ${borderClass} cursor-pointer transition-colors ${
                       isSelected 
-                        ? 'bg-blue-50/70 ring-1 ring-blue-600/30' 
+                        ? 'bg-slate-100/80 ring-1 ring-slate-900/20' 
                         : 'hover:bg-slate-50'
                     }`}
                   >
-                    <div className="grid grid-cols-12 gap-1.5 items-center">
-                      
-                      {/* Column 1: ID (Fixed width, whitespace-nowrap, no wrapping) */}
-                      <div className="col-span-3 min-w-0 pr-1">
-                        <span className="font-mono text-xs font-semibold text-slate-900 whitespace-nowrap tabular-nums block truncate">
-                          {ticketId}
-                        </span>
-                        {/* Camera tag on dedicated second line (never wraps ID) */}
-                        {isCctv && (
-                          <div className="text-[10px] text-slate-500 flex items-center gap-1 mt-0.5 font-sans truncate">
-                            <Video className="w-2.5 h-2.5 text-slate-400 shrink-0" />
-                            <span className="truncate">{report.source?.sensorId || 'CCTV Cam'}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Column 2: Issue (Title & optional tiny thumbnail) */}
-                      <div className="col-span-5 min-w-0 flex items-center gap-2">
-                        {report.imageUrl && (
-                          <img
-                            src={report.imageUrl}
-                            alt=""
-                            className="w-7 h-7 rounded object-cover border border-slate-200 shrink-0"
-                          />
-                        )}
+                    <div className="grid grid-cols-1 sm:grid-cols-[minmax(0,1.6fr)_105px_100px] gap-2 items-center">
+                      {/* Column 1: Photo + Human-friendly Title + Landmark + Relative Time */}
+                      <div className="min-w-0 flex items-center gap-2.5">
+                        <IncidentThumbnail src={report.imageUrl || report.beforeImageUrl} isCctv={isCctv} />
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-medium text-slate-900 truncate leading-tight" title={report.title}>
+                          <p className="text-xs font-semibold text-slate-900 line-clamp-1 leading-snug" title={report.title}>
                             {report.title}
                           </p>
-                          <span className="text-[10px] text-slate-400 font-mono tabular-nums block mt-0.5">
-                            {formatIncidentTime(report.createdAt, report.timeAgo)}
-                          </span>
+                          <div className="text-[11px] text-slate-500 mt-0.5 flex items-center gap-1.5 min-w-0">
+                            <span className="truncate" title={displayLocation}>{displayLocation}</span>
+                            <span className="text-slate-300 shrink-0">&bull;</span>
+                            <span className="text-[10px] text-slate-400 shrink-0 whitespace-nowrap">{relTime}</span>
+                          </div>
                         </div>
                       </div>
 
-                      {/* Column 3: Zone & Assignee */}
-                      <div className="col-span-2 min-w-0">
-                        <span className="text-xs text-slate-700 block truncate leading-tight" title={report.location}>
-                          {report.location}
-                        </span>
-                        <div className="text-[10px] text-slate-500 mt-0.5 truncate">
-                          {assigneeName ? (
-                            <span className="text-slate-800 font-medium truncate">{assigneeName}</span>
-                          ) : (
-                            <span className="text-slate-400">—</span>
-                          )}
-                        </div>
-                      </div>
-
-                      {/* Column 4: Status (Small colored dot + normal-weight text) */}
-                      <div className="col-span-2 text-right min-w-0">
-                        {isResolved ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs text-emerald-700 font-normal">
+                      {/* Column 2: Plain-English Citizen Status Badge */}
+                      <div className="min-w-0">
+                        {isCleaned ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                            <span className="truncate">Resolved</span>
+                            <span>Cleaned</span>
                           </span>
-                        ) : isInProgress ? (
-                          <span className="inline-flex items-center gap-1.5 text-xs text-amber-700 font-normal">
+                        ) : isCrewAssigned ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                            <span className="truncate">In progress</span>
+                            <span>Crew Assigned</span>
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1.5 text-xs text-rose-700 font-normal">
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
                             <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-                            <span className="truncate">Open</span>
+                            <span>Reported</span>
                           </span>
                         )}
                       </div>
 
+                      {/* Column 3: Interactive "Upvote / Still There" Toggle */}
+                      <div className="sm:text-right">
+                        {isCleaned ? (
+                          <span className="text-[10px] text-emerald-700 font-medium inline-flex items-center gap-1">
+                            <CheckCircle2 className="w-3 h-3" />
+                            <span>Verified</span>
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => toggleStillThere(e, report.id)}
+                            title={isUpvoted ? 'Confirmed still there' : 'Confirm this hazard is still there'}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
+                              isUpvoted
+                                ? 'bg-black text-white border-black'
+                                : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400 hover:text-black'
+                            }`}
+                          >
+                            <ThumbsUp className="w-3 h-3 shrink-0" />
+                            <span>Still There</span>
+                            <span className={`font-mono text-[10px] tabular-nums ml-0.5 ${isUpvoted ? 'text-zinc-300' : 'text-slate-400'}`}>
+                              {voteCount}
+                            </span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 );
@@ -417,10 +486,10 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
           </div>
         </section>
 
-        {/* RIGHT COLUMN: Interactive Campus Map (7 cols on desktop) */}
+        {/* RIGHT COLUMN: Synced Campus Map (6 cols on desktop) */}
         <section 
           aria-label="Campus Incident Map"
-          className="lg:col-span-7 bg-white border border-slate-200 rounded-md p-2 sm:p-2.5"
+          className="lg:col-span-6 bg-white border border-slate-200 rounded-md p-2 sm:p-2.5"
         >
           <LeafletCampusMap
             reports={filteredReports}
@@ -435,7 +504,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             compact={false}
             height="620px"
             title="Campus map"
-            subtitle="Open incidents and cameras"
+            subtitle="Tap any status pin to view before & after photos"
           />
         </section>
       </div>

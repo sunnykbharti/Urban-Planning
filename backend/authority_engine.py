@@ -95,6 +95,7 @@ class AuthorityResolutionEngine:
         return {
             "zoneId": zone["id"],
             "zoneName": zone["name"],
+            "gpsCenter": zone["gpsCenter"],
             "ward": zone["ward"],
             "authority": zone["authority"],
             "department": zone["department"],

@@ -96,8 +96,8 @@ cameras:
     zoneId: "zone-academic"
     zoneName: "Academic Precinct (UIET Campus)"
     ward: "Ward 4 - Academic Division"
-    coordinates: { x: 38, y: 42 }
-    gps: { latitude: 26.4952, longitude: 80.2921 }
+    coordinates: { x: 36, y: 44 }
+    gps: { latitude: 26.5035, longitude: 80.2668 }
     resolution: "1080p (1920x1080)"
     inferenceInputSize: 640
     streamType: "SUB_STREAM_RTSP"
@@ -119,8 +119,8 @@ cameras:
     zoneId: "zone-library"
     zoneName: "Central Library & Administrative Block"
     ward: "Ward 2 - Central Secretariat"
-    coordinates: { x: 58, y: 36 }
-    gps: { latitude: 26.4965, longitude: 80.2940 }
+    coordinates: { x: 55, y: 33 }
+    gps: { latitude: 26.5045, longitude: 80.2688 }
     resolution: "1080p (1920x1080)"
     inferenceInputSize: 640
     streamType: "SUB_STREAM_RTSP"
@@ -141,8 +141,8 @@ cameras:
     zoneId: "zone-workshop"
     zoneName: "Engineering Workshop & Utility Precinct"
     ward: "Ward 5 - Industrial & Utilities"
-    coordinates: { x: 26, y: 58 }
-    gps: { latitude: 26.4938, longitude: 80.2895 }
+    coordinates: { x: 21, y: 70 }
+    gps: { latitude: 26.5012, longitude: 80.2652 }
     resolution: "720p (1280x720)"
     inferenceInputSize: 640
     streamType: "SUB_STREAM_RTSP"
@@ -163,8 +163,8 @@ cameras:
     zoneId: "zone-hostels"
     zoneName: "Residential & Student Hostels Sector"
     ward: "Ward 7 - Student Residences"
-    coordinates: { x: 78, y: 62 }
-    gps: { latitude: 26.4980, longitude: 80.2985 }
+    coordinates: { x: 74, y: 86 }
+    gps: { latitude: 26.4998, longitude: 80.2708 }
     resolution: "1080p (1920x1080)"
     inferenceInputSize: 640
     streamType: "SUB_STREAM_RTSP"
@@ -185,8 +185,8 @@ cameras:
     zoneId: "zone-sports"
     zoneName: "Campus Sports Complex & Grounds"
     ward: "Ward 6 - Recreation & Athletics"
-    coordinates: { x: 82, y: 30 }
-    gps: { latitude: 26.4945, longitude: 80.2960 }
+    coordinates: { x: 84, y: 19 }
+    gps: { latitude: 26.5058, longitude: 80.2718 }
     resolution: "720p (1280x720)"
     inferenceInputSize: 640
     streamType: "SUB_STREAM_RTSP"
@@ -207,8 +207,8 @@ cameras:
     zoneId: "zone-library"
     zoneName: "Central Library & Administrative Block"
     ward: "Ward 2 - Central Secretariat"
-    coordinates: { x: 52, y: 28 }
-    gps: { latitude: 26.4970, longitude: 80.2935 }
+    coordinates: { x: 62, y: 46 }
+    gps: { latitude: 26.5034, longitude: 80.2695 }
     resolution: "1080p (1920x1080)"
     inferenceInputSize: 640
     streamType: "HTTP_SNAPSHOT_ISAPI"

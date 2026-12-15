@@ -4,17 +4,27 @@ export type ReportStatus = 'pending' | 'in_progress' | 'resolved' | 'dispatched'
 
 export type ReportCategory = 
   | 'bin_empty'
-  | 'litter_pile'
-  | 'overflow'
-  | 'blocked_drain'
-  | 'waterlogging';
+  | 'garbage_overflow'
+  | 'drainage_waterlogging';
 
 export type DetectionClass =
   | 'bin_empty'
-  | 'litter_pile'
-  | 'overflow'
-  | 'blocked_drain'
-  | 'waterlogging';
+  | 'garbage_overflow'
+  | 'drainage_waterlogging';
+
+export const CATEGORY_LABELS: Record<ReportCategory, string> = {
+  bin_empty: 'Clean',
+  garbage_overflow: 'Garbage / Overflow Bin',
+  drainage_waterlogging: 'Drainage / Waterlogging',
+};
+
+export function normalizeCategory(value?: string | null): ReportCategory {
+  if (!value) return 'garbage_overflow';
+  const v = value.toLowerCase();
+  if (v === 'bin_empty' || v === 'clean' || v.startsWith('clean_')) return 'bin_empty';
+  if (v === 'drainage_waterlogging' || v === 'blocked_drain' || v === 'waterlogging') return 'drainage_waterlogging';
+  return 'garbage_overflow';
+}
 
 export type SensorSourceType =
   | 'DRONE_SWEEP'
@@ -278,6 +288,7 @@ export interface PlanningProject {
 
 export type ActiveTab = 
   | 'student_dashboard'
+  | 'my_reports'
   | 'bvg_dashboard'
   | 'management_dashboard'
   | 'operator_dashboard' 
@@ -285,7 +296,6 @@ export type ActiveTab =
   | 'operations'
   | 'cctv_pipeline'
   | 'map' 
-  | 'heatisland' 
   | 'pipeline' 
   | 'feed' 
   | 'planning' 
@@ -300,7 +310,6 @@ export type UserRole = 'student' | 'bvg_worker' | 'management' | 'super_admin' |
 export type RolePermission = 
   | 'lodge_report'
   | 'view_public_map'
-  | 'view_cool_havens'
   | 'view_bvg_tasks'
   | 'start_bvg_task'
   | 'verify_closure'
@@ -338,7 +347,7 @@ export const DEFAULT_PROFILES: Record<'student' | 'bvg_worker' | 'management' | 
     avatar: 'DEV',
     pin: '',
     permissions: [
-      'lodge_report', 'view_public_map', 'view_cool_havens',
+      'lodge_report', 'view_public_map',
       'view_bvg_tasks', 'start_bvg_task', 'verify_closure',
       'dispatch_crews', 'manage_sla', 'audit_contractors',
       'manage_users', 'system_settings', 'database_config'
@@ -355,7 +364,7 @@ export const DEFAULT_PROFILES: Record<'student' | 'bvg_worker' | 'management' | 
     email: 'sunny.student@csjmu.ac.in',
     avatar: 'SB',
     pin: '1234',
-    permissions: ['lodge_report', 'view_public_map', 'view_cool_havens']
+    permissions: ['lodge_report', 'view_public_map']
   },
   bvg_worker: {
     id: 'USR-BVG-204',
@@ -382,7 +391,7 @@ export const DEFAULT_PROFILES: Record<'student' | 'bvg_worker' | 'management' | 
     avatar: 'RS',
     pin: '5678',
     permissions: [
-      'lodge_report', 'view_public_map', 'view_cool_havens',
+      'lodge_report', 'view_public_map',
       'view_bvg_tasks', 'start_bvg_task', 'verify_closure',
       'dispatch_crews', 'manage_sla', 'audit_contractors'
     ]
@@ -399,7 +408,7 @@ export const DEFAULT_PROFILES: Record<'student' | 'bvg_worker' | 'management' | 
     avatar: 'VC',
     pin: '9999',
     permissions: [
-      'lodge_report', 'view_public_map', 'view_cool_havens',
+      'lodge_report', 'view_public_map',
       'view_bvg_tasks', 'start_bvg_task', 'verify_closure',
       'dispatch_crews', 'manage_sla', 'audit_contractors',
       'manage_users', 'system_settings', 'database_config'

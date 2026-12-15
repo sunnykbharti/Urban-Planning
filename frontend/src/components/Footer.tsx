@@ -106,13 +106,8 @@ export const Footer: React.FC<FooterProps> = ({
             <h4 className="text-base font-semibold text-white mb-4">Campus Planning</h4>
             <ul className="space-y-3 text-sm text-gray-400">
               <li>
-                <button onClick={() => handleTab('heatisland')} className="hover:text-white transition-colors cursor-pointer text-left">
-                  Shaded spots
-                </button>
-              </li>
-              <li>
-                <button onClick={() => handleTab('heatisland')} className="hover:text-white transition-colors cursor-pointer text-left">
-                  Heat island analysis
+                <button onClick={() => handleTab('cctv_pipeline')} className="hover:text-white transition-colors cursor-pointer text-left">
+                  CCTV pipeline
                 </button>
               </li>
               <li>

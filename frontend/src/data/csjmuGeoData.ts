@@ -8,10 +8,18 @@ export const CSJMU_CENTER: [number, number] = [26.5030, 80.2678];
 export const CSJMU_BOUNDS = {
   minLat: 26.4985,
   maxLat: 26.5075,
-  minLng: 26.2635, // fallback if needed, but primary is:
   westLng: 80.2630,
   eastLng: 80.2735
 };
+
+/**
+ * Checks whether a GPS point falls inside or immediately adjacent to CSJMU Kanpur campus
+ * (rejects legacy off-campus coordinates such as 26.495, 80.292).
+ */
+export function isWithinCsjmuCampus(lat?: number, lng?: number): boolean {
+  if (typeof lat !== 'number' || typeof lng !== 'number' || isNaN(lat) || isNaN(lng)) return false;
+  return lat >= 26.4970 && lat <= 26.5090 && lng >= 80.2610 && lng <= 80.2755;
+}
 
 // Major landmark buildings and zones within CSJMU Kanpur
 export interface CampusLandmark {
@@ -188,62 +196,133 @@ export const SEVERITY_CONFIGS: Record<SeverityColor, SeverityConfig> = {
 
 /**
  * Determine severity color classification (red / yellow / green)
- * based on report severity and status.
+ * strictly aligned with map legend:
+ * - green: Resolved / Cleaned only
+ * - red: Urgent / Critical active hazards
+ * - yellow: In progress / Crew assigned / Reported active issues
  */
 export function getReportSeverityColor(report: MaintenanceReport): SeverityColor {
   const status = (report.status || '').toLowerCase();
-  
-  // If report has been resolved, it's green (resolved / safe)
+
+  // Only resolved/closed issues appear Green (Cleaned)
   if (status === 'resolved' || status === 'closed') {
     return 'green';
   }
 
   const sev = (report.severity || '').toLowerCase();
 
-  // Urgent, critical, high -> RED
-  if (sev === 'urgent' || sev === 'critical' || sev === 'high') {
+  // Urgent / critical unresolved issues appear Red
+  if (sev === 'urgent' || sev === 'critical') {
     return 'red';
   }
 
-  // Medium, normal -> YELLOW
-  if (sev === 'medium' || sev === 'normal') {
-    return 'yellow';
-  }
-
-  // Low severity -> GREEN
-  if (sev === 'low') {
-    return 'green';
-  }
-
-  // In-progress or dispatched items default to yellow
-  if (status === 'in_progress' || status === 'dispatched' || status === 'assigned') {
-    return 'yellow';
-  }
-
-  // Default to yellow for unclassified active reports
+  // Remaining active / in-progress / high / medium / normal issues appear Amber (In Progress)
   return 'yellow';
+}
+
+const LANDMARK_KEYWORDS: { landmarkId: string; keywords: string[] }[] = [
+  { landmarkId: 'canteen-quad', keywords: ['canteen', 'cafeteria', 'concourse', 'food'] },
+  { landmarkId: 'workshop', keywords: ['workshop', 'fabrication', 'zone-workshop'] },
+  { landmarkId: 'library', keywords: ['library', 'ambedkar', 'zone-library'] },
+  { landmarkId: 'hostels', keywords: ['hostel', 'dorm', 'shivaji', 'gargi', 'ramanujan', 'dining hall', 'residential', 'zone-hostels'] },
+  { landmarkId: 'sports-complex', keywords: ['sport', 'stadium', 'pavilion', 'athletic', 'bleachers', 'grounds', 'zone-sports', 'zone-grounds'] },
+  { landmarkId: 'admin-block', keywords: ['admin', 'secretariat', 'directorate', 'registrar', 'auditorium', 'vip porch'] },
+  { landmarkId: 'science-block-b', keywords: ['science block', 'physics', 'chemistry', 'applied science'] },
+  { landmarkId: 'health-centre', keywords: ['health', 'clinic', 'medical', 'dispensary'] },
+  { landmarkId: 'main-gate', keywords: ['main gate', 'north gate', 'gt road', 'entrance'] },
+  { landmarkId: 'block-3', keywords: ['block 3', 'block-3', 'ece', 'chemical', 'biotech'] },
+  { landmarkId: 'block-2', keywords: ['block 2', 'block-2'] },
+  { landmarkId: 'block-1', keywords: ['block 1', 'block-1', 'uiet', 'cse', 'academic', 'zone-academic'] }
+];
+
+export function resolveCampusLandmark(locationText?: string, blockOrZoneId?: string): CampusLandmark | undefined {
+  if (blockOrZoneId) {
+    const exactId = CSJMU_LANDMARKS.find(l => l.id === blockOrZoneId);
+    if (exactId) return exactId;
+  }
+
+  const hay = `${locationText || ''} ${blockOrZoneId || ''}`.toLowerCase().trim();
+  if (!hay) return undefined;
+
+  const direct = CSJMU_LANDMARKS.find(
+    l => hay.includes(l.shortName.toLowerCase()) || hay.includes(l.name.toLowerCase())
+  );
+  if (direct) return direct;
+
+  for (const rule of LANDMARK_KEYWORDS) {
+    if (rule.keywords.some(k => hay.includes(k))) {
+      return CSJMU_LANDMARKS.find(l => l.id === rule.landmarkId);
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Resolve consistent { coordinates, gps, blockId } for any selected campus location or map pin.
+ */
+export function getLocationCoordinates(
+  locationText: string,
+  explicitCoords?: { x: number; y: number },
+  explicitGps?: { latitude: number; longitude: number }
+): {
+  coordinates: { x: number; y: number };
+  gps: { latitude: number; longitude: number };
+  blockId?: string;
+} {
+  if (explicitGps && isWithinCsjmuCampus(explicitGps.latitude, explicitGps.longitude)) {
+    const xPct = Math.round(((explicitGps.longitude - CSJMU_BOUNDS.westLng) / (CSJMU_BOUNDS.eastLng - CSJMU_BOUNDS.westLng)) * 100);
+    const yPct = Math.round(((CSJMU_BOUNDS.maxLat - explicitGps.latitude) / (CSJMU_BOUNDS.maxLat - CSJMU_BOUNDS.minLat)) * 100);
+    const matched = resolveCampusLandmark(locationText);
+    return {
+      coordinates: explicitCoords || { x: Math.max(5, Math.min(95, xPct)), y: Math.max(5, Math.min(95, yPct)) },
+      gps: explicitGps,
+      blockId: matched?.id
+    };
+  }
+
+  const landmark = resolveCampusLandmark(locationText);
+  if (landmark) {
+    const [lat, lng] = landmark.coords;
+    const xPct = Math.round(((lng - CSJMU_BOUNDS.westLng) / (CSJMU_BOUNDS.eastLng - CSJMU_BOUNDS.westLng)) * 100);
+    const yPct = Math.round(((CSJMU_BOUNDS.maxLat - lat) / (CSJMU_BOUNDS.maxLat - CSJMU_BOUNDS.minLat)) * 100);
+    return {
+      coordinates: { x: Math.max(5, Math.min(95, xPct)), y: Math.max(5, Math.min(95, yPct)) },
+      gps: { latitude: lat, longitude: lng },
+      blockId: landmark.id
+    };
+  }
+
+  if (explicitCoords && typeof explicitCoords.x === 'number' && typeof explicitCoords.y === 'number') {
+    const lat = CSJMU_BOUNDS.maxLat - (explicitCoords.y / 100) * (CSJMU_BOUNDS.maxLat - CSJMU_BOUNDS.minLat);
+    const lng = CSJMU_BOUNDS.westLng + (explicitCoords.x / 100) * (CSJMU_BOUNDS.eastLng - CSJMU_BOUNDS.westLng);
+    return {
+      coordinates: explicitCoords,
+      gps: { latitude: Number(lat.toFixed(6)), longitude: Number(lng.toFixed(6)) }
+    };
+  }
+
+  return {
+    coordinates: { x: 38, y: 46 },
+    gps: { latitude: CSJMU_CENTER[0], longitude: CSJMU_CENTER[1] }
+  };
 }
 
 /**
  * Map any report to its geographic lat/lng coordinate on CSJMU Kanpur campus.
  */
 export function getReportLatLng(report: MaintenanceReport): [number, number] {
-  // 1. Explicit GPS coordinates
-  if (report.gps && report.gps.latitude && report.gps.longitude) {
+  // 1. Explicit GPS coordinates only when valid inside CSJMU campus precinct
+  if (report.gps && isWithinCsjmuCampus(report.gps.latitude, report.gps.longitude)) {
     return [report.gps.latitude, report.gps.longitude];
   }
 
-  // 2. Match with known campus landmark by blockId or location text
-  const landmark = CSJMU_LANDMARKS.find(l => 
-    (report.blockId && l.id === report.blockId) ||
-    (report.location && report.location.toLowerCase().includes(l.shortName.toLowerCase()))
-  );
-
   // Deterministic jitter based on report id so multiple reports at the same building don't overlap completely
   const hash = (report.id || '').split('').reduce((acc, char) => acc + char.charCodeAt(0), 0);
-  const jitterLat = ((hash % 7) - 3) * 0.00025;
-  const jitterLng = (((hash * 3) % 7) - 3) * 0.00025;
+  const jitterLat = ((hash % 7) - 3) * 0.00018;
+  const jitterLng = (((hash * 3) % 7) - 3) * 0.00018;
 
+  // 2. Match with known campus landmark by location text, blockId, or zoneId
+  const landmark = resolveCampusLandmark(report.location, report.blockId || (report as any).zoneId);
   if (landmark) {
     return [
       Number((landmark.coords[0] + jitterLat).toFixed(6)),
@@ -256,8 +335,6 @@ export function getReportLatLng(report: MaintenanceReport): [number, number] {
     const latSpan = CSJMU_BOUNDS.maxLat - CSJMU_BOUNDS.minLat;
     const lngSpan = CSJMU_BOUNDS.eastLng - CSJMU_BOUNDS.westLng;
 
-    // x: 0% is West, 100% is East
-    // y: 0% is North, 100% is South
     const lat = CSJMU_BOUNDS.maxLat - (report.coordinates.y / 100) * latSpan;
     const lng = CSJMU_BOUNDS.westLng + (report.coordinates.x / 100) * lngSpan;
 

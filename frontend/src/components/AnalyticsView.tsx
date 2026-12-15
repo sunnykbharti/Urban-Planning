@@ -21,14 +21,11 @@ interface AnalyticsViewProps {
 export const AnalyticsView: React.FC<AnalyticsViewProps> = ({ reports }) => {
   const [reportingPeriod, setReportingPeriod] = useState<string>('current_month');
 
-  // Horizontal bar data for categories
+  // Horizontal bar data for 3 categories
   const categoryData = [
-    { name: 'Infrastructure', total: 38, urgent: 8 },
-    { name: 'Plumbing', total: 24, urgent: 4 },
-    { name: 'Electrical', total: 22, urgent: 5 },
-    { name: 'Waterlogging', total: 18, urgent: 6 },
-    { name: 'HVAC', total: 12, urgent: 2 },
-    { name: 'Safety & glass', total: 10, urgent: 3 }
+    { name: 'Garbage / Overflow Bin', total: 62, urgent: 13 },
+    { name: 'Drainage / Waterlogging', total: 42, urgent: 10 },
+    { name: 'Clean (Verified)', total: 20, urgent: 0 }
   ];
 
   // Daily trend with straight segments (no curve smoothing)

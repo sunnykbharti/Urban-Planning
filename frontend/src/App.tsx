@@ -9,7 +9,8 @@ import {
   LeaveRequest,
   ReassignmentRequest,
   UserCredential,
-  AiCleanupComparison
+  AiCleanupComparison,
+  normalizeCategory
 } from './types';
 import { 
   initialBlocks, 
@@ -31,7 +32,6 @@ import { AnalyticsView } from './components/AnalyticsView';
 import { SettingsModal } from './components/SettingsModal';
 import { PipelineVisualizer } from './components/PipelineVisualizer';
 import { CctvPipelineDashboard } from './components/CctvPipelineDashboard';
-import { HeatIslandMapView } from './components/HeatIslandMapView';
 import { StudentDashboard } from './components/StudentDashboard';
 import { OperatorDashboard } from './components/OperatorDashboard';
 import { BvgWorkerDashboard } from './components/BvgWorkerDashboard';
@@ -83,13 +83,56 @@ export default function App() {
     setTimeout(() => setToastMessage(null), 3500);
   };
 
+  const renderToast = () => {
+    if (!toastMessage) return null;
+    const isInfo = toastMessage.type === 'info';
+    const isUrgent = toastMessage.type === 'urgent';
+    return (
+      <div className="fixed bottom-4 right-4 z-50 pointer-events-none max-w-md w-[calc(100vw-2rem)] sm:w-auto">
+        <div className={`pointer-events-auto flex items-start justify-between gap-3 px-4 py-3 rounded-xl shadow-lg border text-xs font-medium ${
+          isUrgent
+            ? 'bg-rose-50 text-rose-900 border-rose-200 shadow-rose-900/10'
+            : isInfo
+            ? 'bg-zinc-950 text-zinc-100 border-zinc-800 shadow-black/25'
+            : 'bg-emerald-50 text-emerald-900 border-emerald-200 shadow-emerald-900/10'
+        }`}>
+          <div className="flex items-start gap-2.5 min-w-0">
+            {isUrgent ? (
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            ) : isInfo ? (
+              <Info className="w-4 h-4 text-zinc-300 shrink-0 mt-0.5" />
+            ) : (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+            )}
+            <span className="leading-relaxed break-words">{toastMessage.text}</span>
+          </div>
+          <button
+            onClick={() => setToastMessage(null)}
+            className={`p-1 rounded cursor-pointer shrink-0 transition-colors ${
+              isInfo ? 'text-zinc-400 hover:text-white' : 'text-slate-400 hover:text-slate-700'
+            }`}
+            aria-label="Dismiss notification"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    );
+  };
+
   // Application State with resilient JSON parse fallbacks
   const [reports, setReports] = useState<MaintenanceReport[]>(() => {
     try {
       const saved = localStorage.getItem('csjmu_reports');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((r: MaintenanceReport) => ({
+            ...r,
+            category: normalizeCategory(r.category),
+            detectionClass: r.detectionClass ? normalizeCategory(r.detectionClass) : undefined
+          }));
+        }
       }
     } catch (err) {
       console.warn('Invalid csjmu_reports in localStorage:', err);
@@ -143,7 +186,13 @@ export default function App() {
       const saved = localStorage.getItem('csjmu_credentials');
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((r: MaintenanceReport) => ({
+            ...r,
+            category: normalizeCategory(r.category),
+            detectionClass: r.detectionClass ? normalizeCategory(r.detectionClass) : undefined
+          }));
+        }
       }
     } catch (err) {
       console.warn('Invalid csjmu_credentials in localStorage:', err);
@@ -204,7 +253,7 @@ export default function App() {
     return 'landing';
   });
 
-  // Security RBAC Guard: Strictly isolate Developer Hub to verified developer only
+  // Strict RBAC Guard: Isolate Developer Hub and prevent Students from accessing internal operational queues
   useEffect(() => {
     if (activeTab === 'developer_hub' && userRole !== 'developer') {
       const fallbackTab: ActiveTab = 
@@ -212,6 +261,14 @@ export default function App() {
         userRole === 'bvg_worker' || userRole === 'operator' ? 'bvg_dashboard' :
         userRole === 'management' ? 'management_dashboard' : 'admin_dashboard';
       setActiveTab(fallbackTab);
+      return;
+    }
+
+    if (
+      userRole === 'student' &&
+      ['operations', 'cctv_pipeline', 'planning', 'analytics', 'pipeline', 'maintenance'].includes(activeTab)
+    ) {
+      setActiveTab('student_dashboard');
     }
   }, [activeTab, userRole]);
 
@@ -266,7 +323,7 @@ export default function App() {
     };
     setCurrentUserProfile(guestProfile);
     setAppView('login');
-    showToast('Signed out of Campusr. Please sign in to enter the app.', 'info');
+    showToast('Signed out of Campusr. Please sign in to continue.', 'info');
   };
   
   // Modals and Drawers
@@ -277,8 +334,9 @@ export default function App() {
     }
     return false;
   });
-  const [reportDrawerLocation, setReportDrawerLocation] = useState<string>('UIET Block 1 (Pedestrian Quad)');
-  const [reportDrawerCoords, setReportDrawerCoords] = useState<{ x: number; y: number }>({ x: 38, y: 38 });
+  const [reportDrawerLocation, setReportDrawerLocation] = useState<string>('UIET Block 1 (CSE & IT)');
+  const [reportDrawerCoords, setReportDrawerCoords] = useState<{ x: number; y: number }>({ x: 38, y: 46 });
+  const [reportDrawerGps, setReportDrawerGps] = useState<{ latitude: number; longitude: number } | undefined>(undefined);
   const [selectedReportDetails, setSelectedReportDetails] = useState<MaintenanceReport | null>(() => {
     try {
       if (typeof window !== 'undefined') {
@@ -306,7 +364,13 @@ export default function App() {
       if (status.online) {
         fetchIncidentsFromBackend().then((apiIncidents) => {
           if (apiIncidents && apiIncidents.length > 0) {
-            setReports(apiIncidents);
+            setReports(
+              apiIncidents.map((r: MaintenanceReport) => ({
+                ...r,
+                category: normalizeCategory(r.category || r.detectionClass),
+                detectionClass: r.detectionClass ? normalizeCategory(r.detectionClass) : undefined
+              }))
+            );
           }
         });
       }
@@ -364,8 +428,10 @@ export default function App() {
         title: newReport.title,
         description: newReport.description,
         category: newReport.category,
+        location: newReport.location,
         coordinates: newReport.coordinates,
-        detectionClass: newReport.detectionClass || newReport.category || 'litter_pile',
+        gps: newReport.gps,
+        detectionClass: newReport.detectionClass || newReport.category || 'garbage_overflow',
         severity: newReport.severity,
         imageUrl: newReport.imageUrl,
         beforeImageUrl: newReport.imageUrl,
@@ -571,9 +637,14 @@ export default function App() {
     showToast(`Role updated to ${newRole.toUpperCase()}`, 'success');
   };
 
-  const handleOpenReportDrawerWithLoc = (locName: string, coords: { x: number; y: number }) => {
+  const handleOpenReportDrawerWithLoc = (
+    locName: string,
+    coords: { x: number; y: number },
+    gps?: { latitude: number; longitude: number }
+  ) => {
     setReportDrawerLocation(locName);
     setReportDrawerCoords(coords);
+    setReportDrawerGps(gps);
     setIsReportDrawerOpen(true);
   };
 
@@ -631,39 +702,15 @@ export default function App() {
               setAppView('login');
             }
           }}
+          onSwitchRole={(role) => {
+            handleRoleChange(role);
+            setAppView('app');
+            showToast(`Switched view to ${DEFAULT_PROFILES[role].name} (${DEFAULT_PROFILES[role].roleTitle})`, 'info');
+          }}
           isAuthenticated={isAuthenticated}
           currentProfile={currentUserProfile}
         />
-        {/* Global Toast Notification */}
-        {toastMessage && (
-          <div className="fixed bottom-4 right-4 z-50 pointer-events-none max-w-sm w-full p-2">
-            <div className={`pointer-events-auto flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg shadow-lg border text-xs font-semibold ${
-              toastMessage.type === 'urgent'
-                ? 'bg-rose-50 text-rose-900 border-rose-200 shadow-rose-900/10'
-                : toastMessage.type === 'info'
-                ? 'bg-slate-900 text-slate-100 border-slate-700 shadow-slate-900/20'
-                : 'bg-emerald-50 text-emerald-900 border-emerald-200 shadow-emerald-900/10'
-            }`}>
-              <div className="flex items-center gap-2 min-w-0">
-                {toastMessage.type === 'urgent' ? (
-                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                ) : toastMessage.type === 'info' ? (
-                  <Info className="w-4 h-4 text-blue-400 shrink-0" />
-                ) : (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                )}
-                <span className="truncate">{toastMessage.text}</span>
-              </div>
-              <button
-                onClick={() => setToastMessage(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 rounded cursor-pointer shrink-0"
-                aria-label="Dismiss notification"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
+        {renderToast()}
       </ErrorBoundary>
     );
   }
@@ -672,50 +719,25 @@ export default function App() {
   if (!isAuthenticated || appView === 'login') {
     return (
       <ErrorBoundary fallbackTitle="Sign In Screen Error">
-        <LoginPageView
-          onLoginSuccess={(role, profile) => {
-            handleAuthSuccess(role, profile);
-          }}
-          onBackToLanding={() => setAppView('landing')}
-          credentials={credentials}
-        />
-        <Footer onNavigateToLanding={() => setAppView('landing')} />
-        {/* Global Toast Notification */}
-        {toastMessage && (
-          <div className="fixed bottom-4 right-4 z-50 pointer-events-none max-w-sm w-full p-2">
-            <div className={`pointer-events-auto flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg shadow-lg border text-xs font-semibold ${
-              toastMessage.type === 'urgent'
-                ? 'bg-rose-50 text-rose-900 border-rose-200 shadow-rose-900/10'
-                : toastMessage.type === 'info'
-                ? 'bg-slate-900 text-slate-100 border border-slate-700 shadow-slate-900/20'
-                : 'bg-emerald-50 text-emerald-900 border-emerald-200 shadow-emerald-900/10'
-            }`}>
-              <div className="flex items-center gap-2 min-w-0">
-                {toastMessage.type === 'urgent' ? (
-                  <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-                ) : toastMessage.type === 'info' ? (
-                  <Info className="w-4 h-4 text-blue-400 shrink-0" />
-                ) : (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                )}
-                <span className="truncate">{toastMessage.text}</span>
-              </div>
-              <button
-                onClick={() => setToastMessage(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 rounded cursor-pointer shrink-0"
-                aria-label="Dismiss notification"
-              >
-                <X className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          </div>
-        )}
+        <div className="min-h-screen flex flex-col bg-white">
+          <main className="flex-1 flex flex-col">
+            <LoginPageView
+              onLoginSuccess={(role, profile) => {
+                handleAuthSuccess(role, profile);
+              }}
+              onBackToLanding={() => setAppView('landing')}
+              credentials={credentials}
+            />
+          </main>
+          <Footer onNavigateToLanding={() => setAppView('landing')} />
+        </div>
+        {renderToast()}
       </ErrorBoundary>
     );
   }
 
   return (
-    <div className="min-h-screen bg-white text-gray-900 flex flex-col font-sans">
+    <div className="h-screen overflow-hidden bg-white text-gray-900 flex flex-col font-sans">
       {/* Top Navigation Bar */}
       <TopNavBar
         searchQuery={searchQuery}
@@ -727,6 +749,10 @@ export default function App() {
         isAuthenticated={isAuthenticated}
         onSignOut={handleSignOut}
         onNavigateToLanding={() => setAppView('landing')}
+        onSwitchRole={(role) => {
+          handleRoleChange(role);
+          showToast(`Switched view to ${DEFAULT_PROFILES[role].name} (${DEFAULT_PROFILES[role].roleTitle})`, 'info');
+        }}
         backendOnline={backendStatus.online}
         isMobileMenuOpen={isMobileMenuOpen}
         onToggleMobileMenu={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
@@ -737,8 +763,8 @@ export default function App() {
         }}
       />
 
-      {/* Main Container with SideNav and Content Area */}
-      <div className="flex flex-1 pt-16">
+      {/* Main Container with Pinned SideNav and Independently Scrollable Workspace */}
+      <div className="flex flex-1 pt-16 overflow-hidden">
         {/* Left Side Navigation Rail */}
         <SideNavBar
           activeTab={activeTab}
@@ -757,9 +783,9 @@ export default function App() {
           onNavigateToLanding={() => setAppView('landing')}
         />
 
-        {/* Main Content Area Canvas + Footer (Offset by sidebar width so footer is never obscured) */}
-        <div className="flex-1 ml-0 md:ml-[240px] flex flex-col min-h-[calc(100vh-4rem)] transition-all">
-          <main className="flex-1 p-4 md:p-8 max-w-[1600px] w-full">
+        {/* Independently Scrollable Workspace Canvas (Marketing footer isolated out of /app) */}
+        <div className="flex-1 ml-0 md:ml-[240px] flex flex-col h-full overflow-hidden transition-all">
+          <main className="flex-1 overflow-y-auto p-4 md:p-6 pb-20 md:pb-8 max-w-[1600px] w-full custom-scrollbar">
           {/* Status Indicator & Optional Dev Controls */}
           {(() => {
             const isDev = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('dev') === '1';
@@ -775,12 +801,6 @@ export default function App() {
                   </div>
                   <div className="flex items-center gap-2">
                     <button 
-                      onClick={() => setActiveTab('heatisland')}
-                      className="text-[11px] font-semibold px-2 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
-                    >
-                      Heat Island
-                    </button>
-                    <button 
                       onClick={() => setActiveTab('pipeline')}
                       className="text-[11px] font-semibold px-2 py-1 rounded bg-white border border-slate-200 text-slate-700 hover:bg-slate-100"
                     >
@@ -795,14 +815,16 @@ export default function App() {
 
           {/* DEDICATED 4-ROLE DASHBOARDS PROTECTED BY ERROR BOUNDARY */}
           <ErrorBoundary fallbackTitle="Dashboard Display Error">
-            {activeTab === 'student_dashboard' && (
+            {(activeTab === 'student_dashboard' || activeTab === 'my_reports') && (
               <StudentDashboard
                 reports={displayedReports}
                 blocks={blocks}
                 activities={activities}
+                mode={activeTab === 'my_reports' ? 'my_reports' : 'feed'}
+                currentUserName={currentUserProfile?.name || 'Sunny Bharti'}
                 onOpenReportDrawer={() => {
-                  setReportDrawerLocation('UIET Block 1');
-                  setReportDrawerCoords({ x: 38, y: 38 });
+                  setReportDrawerLocation('UIET Block 1 (CSE & IT)');
+                  setReportDrawerCoords({ x: 38, y: 46 });
                   setIsReportDrawerOpen(true);
                 }}
                 onSelectReport={(rep) => setSelectedReportDetails(rep)}
@@ -867,10 +889,6 @@ export default function App() {
                 onUpdateStatus={handleUpdateStatus}
                 onNavigateToTab={(tab) => setActiveTab(tab)}
               />
-            )}
-
-            {activeTab === 'heatisland' && (
-              <HeatIslandMapView />
             )}
 
             {activeTab === 'pipeline' && (
@@ -960,27 +978,6 @@ export default function App() {
             )}
           </ErrorBoundary>
         </main>
-
-        {/* Uber-style Footer */}
-        <Footer 
-          onNavigateToLanding={() => {
-            setAppView('landing');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          onNavigateToLogin={() => {
-            setAppView('login');
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          onNavigateToTab={(tab) => {
-            setActiveTab(tab);
-            window.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-          onOpenReportDrawer={() => {
-            setReportDrawerLocation('UIET Block 1');
-            setReportDrawerCoords({ x: 38, y: 38 });
-            setIsReportDrawerOpen(true);
-          }}
-        />
         </div>
       </div>
 
@@ -991,11 +988,13 @@ export default function App() {
         onSubmitReport={handleCreateReport}
         prefilledLocation={reportDrawerLocation}
         prefilledCoords={reportDrawerCoords}
+        prefilledGps={reportDrawerGps}
       />
 
       {/* Report Details Modal */}
       <ReportDetailsModal
         report={selectedReportDetails}
+        userRole={userRole}
         onClose={() => setSelectedReportDetails(null)}
         onUpdateStatus={handleUpdateStatus}
         onAssignTeam={handleAssignTeam}
@@ -1015,36 +1014,7 @@ export default function App() {
         onNavigateTab={(tab) => setActiveTab(tab)}
       />
 
-      {/* Toast Notification (Non-blocking, bottom-right, auto-dismiss) */}
-      {toastMessage && (
-        <div className="fixed bottom-4 right-4 z-50 pointer-events-none max-w-sm w-full p-2">
-          <div className={`pointer-events-auto flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-lg shadow-lg border text-xs font-semibold ${
-            toastMessage.type === 'urgent'
-              ? 'bg-rose-50 text-rose-900 border-rose-200 shadow-rose-900/10'
-              : toastMessage.type === 'info'
-              ? 'bg-slate-900 text-slate-100 border-slate-700 shadow-slate-900/20'
-              : 'bg-emerald-50 text-emerald-900 border-emerald-200 shadow-emerald-900/10'
-          }`}>
-            <div className="flex items-center gap-2 min-w-0">
-              {toastMessage.type === 'urgent' ? (
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0" />
-              ) : toastMessage.type === 'info' ? (
-                <Info className="w-4 h-4 text-blue-400 shrink-0" />
-              ) : (
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-              )}
-              <span className="truncate">{toastMessage.text}</span>
-            </div>
-            <button
-              onClick={() => setToastMessage(null)}
-              className="p-1 text-slate-400 hover:text-slate-700 rounded cursor-pointer shrink-0"
-              aria-label="Dismiss notification"
-            >
-              <X className="w-3.5 h-3.5" />
-            </button>
-          </div>
-        </div>
-      )}
+      {renderToast()}
     </div>
   );
 }

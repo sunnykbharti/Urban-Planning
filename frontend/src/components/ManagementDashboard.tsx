@@ -29,8 +29,7 @@ import {
   Filter,
   RefreshCw,
   Search,
-  MessageSquare,
-  Flame
+  MessageSquare
 } from 'lucide-react';
 import { LeafletCampusMap } from './LeafletCampusMap';
 
@@ -232,13 +231,6 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
             <span>Campus GIS Map</span>
           </button>
           <button
-            onClick={() => onNavigateToTab('heatisland')}
-            className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-400/20 font-semibold transition-all flex items-center gap-1.5 flex-shrink-0 cursor-pointer"
-          >
-            <Flame className="w-3 h-3 text-rose-300" />
-            <span>Heat Island Analysis</span>
-          </button>
-          <button
             onClick={() => onNavigateToTab('analytics')}
             className="px-2.5 py-1 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-200 border border-emerald-400/20 font-semibold transition-all flex items-center gap-1.5 flex-shrink-0 cursor-pointer"
           >
@@ -379,29 +371,23 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
                 <Layers className="w-4 h-4 text-indigo-600" />
                 Incident Distribution by Category
               </h3>
-              <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="grid grid-cols-3 gap-3 text-xs">
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                  <div className="text-slate-500 font-semibold">Garbage (Litter Pile)</div>
+                  <div className="text-slate-500 font-semibold">Garbage / Overflow Bin</div>
                   <div className="text-xl font-black text-slate-900 mt-1">
-                    {reports.filter(r => r.category === 'litter_pile').length}
+                    {reports.filter(r => r.category === 'garbage_overflow').length}
                   </div>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                  <div className="text-slate-500 font-semibold">Bin Overflows</div>
+                  <div className="text-slate-500 font-semibold">Drainage / Waterlogging</div>
                   <div className="text-xl font-black text-slate-900 mt-1">
-                    {reports.filter(r => r.category === 'overflow').length}
+                    {reports.filter(r => r.category === 'drainage_waterlogging').length}
                   </div>
                 </div>
                 <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                  <div className="text-slate-500 font-semibold">Drainage Problems</div>
-                  <div className="text-xl font-black text-slate-900 mt-1">
-                    {reports.filter(r => r.category === 'blocked_drain').length}
-                  </div>
-                </div>
-                <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                  <div className="text-slate-500 font-semibold">Waterlogging</div>
-                  <div className="text-xl font-black text-slate-900 mt-1">
-                    {reports.filter(r => r.category === 'waterlogging').length}
+                  <div className="text-slate-500 font-semibold">Clean</div>
+                  <div className="text-xl font-black text-emerald-700 mt-1">
+                    {reports.filter(r => r.category === 'bin_empty').length}
                   </div>
                 </div>
               </div>

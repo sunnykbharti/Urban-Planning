@@ -13,7 +13,7 @@ ZONES_CONFIG: List[Dict[str, Any]] = [
         "ward": "Ward 4 - Academic Division",
         "shortCode": "UIET-ACAD",
         "bounds": {"minX": 30, "maxX": 50, "minY": 30, "maxY": 50},
-        "gpsCenter": {"latitude": 26.4952, "longitude": 80.2921},
+        "gpsCenter": {"latitude": 26.5028, "longitude": 80.2663},
         "authority": "CSJMU Directorate of Estate & Works",
         "department": "Campus Solid Waste & Academic Sanitation",
         "supervisor": {
@@ -36,7 +36,7 @@ ZONES_CONFIG: List[Dict[str, Any]] = [
         "ward": "Ward 2 - Central Secretariat",
         "shortCode": "LIB-ADMIN",
         "bounds": {"minX": 50, "maxX": 70, "minY": 25, "maxY": 50},
-        "gpsCenter": {"latitude": 26.4965, "longitude": 80.2940},
+        "gpsCenter": {"latitude": 26.5042, "longitude": 80.2690},
         "authority": "CSJMU Estate Directorate",
         "department": "Executive Facilities & Public Sanitation",
         "supervisor": {
@@ -59,7 +59,7 @@ ZONES_CONFIG: List[Dict[str, Any]] = [
         "ward": "Ward 5 - Industrial & Utilities",
         "shortCode": "MECH-WS",
         "bounds": {"minX": 15, "maxX": 35, "minY": 50, "maxY": 75},
-        "gpsCenter": {"latitude": 26.4938, "longitude": 80.2895},
+        "gpsCenter": {"latitude": 26.5012, "longitude": 80.2652},
         "authority": "CSJMU Public Works & Drainage Division",
         "department": "Heavy Sanitation & Drainage Works",
         "supervisor": {
@@ -82,7 +82,7 @@ ZONES_CONFIG: List[Dict[str, Any]] = [
         "ward": "Ward 7 - Student Residences",
         "shortCode": "HOSTEL-ZONE",
         "bounds": {"minX": 65, "maxX": 90, "minY": 45, "maxY": 85},
-        "gpsCenter": {"latitude": 26.4980, "longitude": 80.2985},
+        "gpsCenter": {"latitude": 26.4998, "longitude": 80.2708},
         "authority": "CSJMU Chief Warden & Hostel Welfare Committee",
         "department": "Residential Health & Sanitation Cell",
         "supervisor": {
@@ -104,7 +104,7 @@ ZONES_CONFIG: List[Dict[str, Any]] = [
         "ward": "Ward 9 - Grounds & Green Belt",
         "shortCode": "SPORTS-OUTER",
         "bounds": {"minX": 35, "maxX": 65, "minY": 65, "maxY": 95},
-        "gpsCenter": {"latitude": 26.4920, "longitude": 80.2950},
+        "gpsCenter": {"latitude": 26.5058, "longitude": 80.2718},
         "authority": "Kanpur Nagar Nigam (Coordinated with CSJMU)",
         "department": "Horticulture & Open Public Sanitation",
         "supervisor": {
@@ -122,8 +122,20 @@ ZONES_CONFIG: List[Dict[str, Any]] = [
     }
 ]
 
-# SLA Rules Matrix based on Detection Class & Severity
+# SLA Rules Matrix based on Detection Class & Severity (3 public classes + legacy CCTV aliases)
 SLA_RULES: Dict[str, Dict[str, Any]] = {
+    "drainage_waterlogging": {
+        "severity": "CRITICAL",
+        "slaMinutes": 30,
+        "priorityLevel": 1,
+        "description": "Blocked storm drain or standing waterlogging requiring immediate pumping and desilting."
+    },
+    "garbage_overflow": {
+        "severity": "HIGH",
+        "slaMinutes": 60,
+        "priorityLevel": 1,
+        "description": "Uncontained solid waste pile or bin overflow posing hygiene hazard. Immediate clearance required."
+    },
     "overflow": {
         "severity": "HIGH",
         "slaMinutes": 60,
@@ -174,15 +186,16 @@ SEED_INCIDENTS: List[Dict[str, Any]] = [
         "id": "INC-1041",
         "ticketNumber": "CSJMU-SWM-1041",
         "title": "Severe Overflowing Bin at UIET Canteen Corner",
-        "detectionClass": "overflow",
+        "category": "garbage_overflow",
+        "detectionClass": "garbage_overflow",
         "confidence": 0.94,
         "source": {
             "type": "DRONE_SWEEP",
             "sensorId": "DRONE_PATROL_QUAD_B",
             "timestamp": "2026-09-30T09:12:00Z"
         },
-        "coordinates": {"x": 38, "y": 38},
-        "gps": {"latitude": 26.49518, "longitude": 80.29205},
+        "coordinates": {"x": 38, "y": 46},
+        "gps": {"latitude": 26.5028, "longitude": 80.2661},
         "location": "UIET Block 1 Canteen Concourse",
         "zoneId": "zone-academic",
         "zoneName": "Academic Precinct (UIET Campus)",
@@ -216,15 +229,16 @@ SEED_INCIDENTS: List[Dict[str, Any]] = [
         "id": "INC-1042",
         "ticketNumber": "CSJMU-SWM-1042",
         "title": "Blocked Storm Drain and Silt Build-up near Workshop Gate",
-        "detectionClass": "blocked_drain",
+        "category": "drainage_waterlogging",
+        "detectionClass": "drainage_waterlogging",
         "confidence": 0.91,
         "source": {
             "type": "CCTV_FIXED",
             "sensorId": "CAM_WS_MAIN_GATE_03",
             "timestamp": "2026-09-30T09:30:00Z"
         },
-        "coordinates": {"x": 26, "y": 58},
-        "gps": {"latitude": 26.49382, "longitude": 80.28951},
+        "coordinates": {"x": 22, "y": 70},
+        "gps": {"latitude": 26.5012, "longitude": 80.2652},
         "location": "Central Mechanical Workshop North Drain",
         "zoneId": "zone-workshop",
         "zoneName": "Engineering Workshop & Utility Precinct",
@@ -258,15 +272,16 @@ SEED_INCIDENTS: List[Dict[str, Any]] = [
         "id": "INC-1040",
         "ticketNumber": "CSJMU-SWM-1040",
         "title": "Large Litter Pile Behind Central Library Quadrangle",
-        "detectionClass": "litter_pile",
+        "category": "garbage_overflow",
+        "detectionClass": "garbage_overflow",
         "confidence": 0.88,
         "source": {
             "type": "CITIZEN_MOBILE",
             "sensorId": "APP_USER_STU_8492",
             "timestamp": "2026-09-30T08:00:00Z"
         },
-        "coordinates": {"x": 58, "y": 38},
-        "gps": {"latitude": 26.49652, "longitude": 80.29402},
+        "coordinates": {"x": 55, "y": 33},
+        "gps": {"latitude": 26.5045, "longitude": 80.2688},
         "location": "Central Library Rear Lawn",
         "zoneId": "zone-library",
         "zoneName": "Central Library & Administrative Block",

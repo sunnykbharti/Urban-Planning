@@ -221,7 +221,7 @@ def simulate_detection_endpoint():
     """
     data = request.get_json() or {}
     source_type = data.get("sourceType", "DRONE_SWEEP")
-    target_class = data.get("targetClass", "overflow")
+    target_class = normalize_public_class(data.get("targetClass", "garbage_overflow"))
     image_url = data.get("imageUrl")
 
     detection_result = simulate_detection(
@@ -241,6 +241,10 @@ def list_incidents():
     status_filter = request.args.get("status")
     ward_filter = request.args.get("ward")
     incidents = db_manager.get_all_incidents(status=status_filter, ward=ward_filter)
+    for inc in incidents:
+        norm_cls = normalize_public_class(inc.get("detectionClass") or inc.get("category") or "garbage_overflow")
+        inc["detectionClass"] = norm_cls
+        inc["category"] = normalize_public_class(inc.get("category") or norm_cls)
     return jsonify({
         "total": len(incidents),
         "incidents": incidents
@@ -258,7 +262,7 @@ def create_incident():
     """
     data = request.get_json() or {}
     coords = data.get("coordinates", {"x": 40, "y": 40})
-    detection_class = normalize_public_class(data.get("detectionClass", "overflow"))
+    detection_class = normalize_public_class(data.get("detectionClass") or data.get("category") or "garbage_overflow")
     title = data.get("title", f"Reported {detection_class.replace('_', ' ').title()}")
     source_type = data.get("sourceType", "CITIZEN_MOBILE")
     image_url = data.get("imageUrl") or data.get("beforeImageUrl") or "https://images.unsplash.com/photo-1532996122724-e3c354a0b15b?auto=format&fit=crop&w=800&q=80"
@@ -288,12 +292,22 @@ def create_incident():
     if garbage_detection and not estimated_amount:
         estimated_amount = garbage_detection.get("estimatedAmount")
 
+    incoming_gps = data.get("gps")
+    if not incoming_gps or not incoming_gps.get("latitude") or not incoming_gps.get("longitude"):
+        if coords and "x" in coords and "y" in coords:
+            incoming_gps = {
+                "latitude": round(26.5075 - (float(coords["y"]) / 100.0) * 0.0090, 6),
+                "longitude": round(80.2630 + (float(coords["x"]) / 100.0) * 0.0105, 6),
+            }
+        else:
+            incoming_gps = resolution.get("gpsCenter", {"latitude": 26.5030, "longitude": 80.2678})
+
     new_incident_payload = {
         "id": f"INC-{incident_count + 1043}",
         "ticketNumber": ticket_num,
         "title": title,
         "description": data.get("description", ""),
-        "category": data.get("category", "litter_pile"),
+        "category": normalize_public_class(data.get("category") or detection_class),
         "detectionClass": detection_class,
         "confidence": data.get("confidence", 0.94),
         "source": {
@@ -302,7 +316,7 @@ def create_incident():
             "timestamp": now_iso
         },
         "coordinates": coords,
-        "gps": data.get("gps", {"latitude": 26.4950, "longitude": 80.2920}),
+        "gps": incoming_gps,
         "location": data.get("location") or resolution["zoneName"],
         "zoneId": resolution["zoneId"],
         "zoneName": resolution["zoneName"],
@@ -604,7 +618,7 @@ def get_developer_stats():
     total_waste_kg = 0.0
 
     for inc in all_incidents:
-        cat = inc.get("category", "other")
+        cat = normalize_public_class(inc.get("category") or inc.get("detectionClass") or "garbage_overflow")
         sev = inc.get("severity", "normal")
         st = inc.get("status", "pending")
         cat_counts[cat] = cat_counts.get(cat, 0) + 1
@@ -633,7 +647,8 @@ def get_developer_stats():
             "modelName": "WasteMLPipeline (Ensemble Random Forest + Gradient Boosting)",
             "pipelineLoaded": _waste_ml_pipeline is not None,
             "trainedSamplesCount": getattr(_waste_ml_pipeline, "trained_samples_count", len(TRAINING_LABELS)) or len(TRAINING_LABELS),
-            "classes": ["bin_empty", "blocked_drain", "litter_pile", "overflow", "waterlogging"],
+            "classes": ["bin_empty", "drainage_waterlogging", "garbage_overflow"],
+            "subClasses": ["blocked_drain", "waterlogging", "litter_pile", "overflow"],
             "cleanSubClasses": ["clean_bin", "clean_drain", "clean_street"],
             "featureVectorDims": 2048 + 51,
             "pcaComponents": 36,

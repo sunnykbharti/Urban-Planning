@@ -58,7 +58,7 @@ export const DeveloperHubView: React.FC<DeveloperHubViewProps> = ({
   // Developer Feedback Form state
   const [feedbackIsCorrect, setFeedbackIsCorrect] = useState<boolean>(true);
   const [feedbackErrorType, setFeedbackErrorType] = useState<'none' | 'false_positive' | 'false_negative' | 'wrong_category' | 'other'>('none');
-  const [feedbackExpectedClass, setFeedbackExpectedClass] = useState<string>('blocked_drain');
+  const [feedbackExpectedClass, setFeedbackExpectedClass] = useState<string>('drainage_waterlogging');
   const [feedbackRemarks, setFeedbackRemarks] = useState<string>('');
   const [isSubmittingFeedback, setIsSubmittingFeedback] = useState(false);
   const [feedbackSuccessNotice, setFeedbackSuccessNotice] = useState<string>('');
@@ -68,44 +68,38 @@ export const DeveloperHubView: React.FC<DeveloperHubViewProps> = ({
     {
       title: 'Blocked Culvert Grate',
       path: '/api/uploads/culvert_grate_drain_blocked.jpg',
-      expected: 'blocked_drain',
-      type: 'Culvert Drain Clog'
+      expected: 'drainage_waterlogging',
+      type: 'Drainage / Waterlogging'
     },
     {
       title: 'Clean Autumn Highway',
       path: '/api/uploads/clean_highway_autumn_road.jpg',
       expected: 'bin_empty',
-      type: 'Clean Road'
-    },
-    {
-      title: 'Blocked Culvert Grate',
-      path: '/api/uploads/culvert_grate_drain_blocked.jpg',
-      expected: 'blocked_drain',
-      type: 'Stormwater Grate Clog'
+      type: 'Clean'
     },
     {
       title: 'Clogged Drainage Ditch',
       path: '/api/uploads/ditch_clogged_drain.jpg',
-      expected: 'blocked_drain',
-      type: 'Concrete Ditch Clog'
+      expected: 'drainage_waterlogging',
+      type: 'Drainage / Waterlogging'
     },
     {
       title: 'Clean Store Aisle',
       path: '/api/uploads/supermarket_store_aisle_clean.jpg',
       expected: 'bin_empty',
-      type: 'Retail Merchandise'
+      type: 'Clean'
     },
     {
       title: 'Clean Campus Quad',
       path: '/api/uploads/Hostel_Dormitory.jpg',
       expected: 'bin_empty',
-      type: 'Clean Quad'
+      type: 'Clean'
     },
     {
       title: 'Open Slum Waste Dump',
       path: '/api/uploads/slum_ground_litter_dump.jpg',
-      expected: 'litter_pile',
-      type: 'Solid Waste Heap'
+      expected: 'garbage_overflow',
+      type: 'Garbage / Overflow Bin'
     }
   ];
 
@@ -162,7 +156,7 @@ export const DeveloperHubView: React.FC<DeveloperHubViewProps> = ({
       const isDet = res?.detection?.isGarbageDetected;
       setFeedbackIsCorrect(true);
       setFeedbackErrorType('none');
-      setFeedbackExpectedClass(res?.detection?.primaryClass || 'blocked_drain');
+      setFeedbackExpectedClass(res?.detection?.primaryClass || 'drainage_waterlogging');
     } catch (err: any) {
       setEvalError(err.message || 'Evaluation failed');
     } finally {
@@ -620,11 +614,9 @@ export const DeveloperHubView: React.FC<DeveloperHubViewProps> = ({
                       onChange={(e) => setFeedbackExpectedClass(e.target.value)}
                       className="w-full text-xs font-medium bg-white border border-rose-300 rounded-lg p-2 text-slate-800 focus:ring-2 focus:ring-rose-400 outline-hidden"
                     >
-                      <option value="bin_empty">bin_empty — Clean Areas / Sanitary Space</option>
-                      <option value="blocked_drain">blocked_drain — Blocked Storm Drain / Drainage Problem</option>
-                      <option value="waterlogging">waterlogging — Campus Waterlogging / Standing Water</option>
-                      <option value="litter_pile">litter_pile — Garbage / Municipal Litter Pile</option>
-                      <option value="overflow">overflow — Bin Overflow / Uncontained Waste</option>
+                      <option value="bin_empty">bin_empty — Clean</option>
+                      <option value="drainage_waterlogging">drainage_waterlogging — Drainage / Waterlogging</option>
+                      <option value="garbage_overflow">garbage_overflow — Garbage / Overflow Bin</option>
                     </select>
                   </div>
                 </div>
@@ -706,18 +698,18 @@ export const DeveloperHubView: React.FC<DeveloperHubViewProps> = ({
               </button>
 
               <button
-                onClick={() => onNavigateToTab('heatisland')}
-                className="p-2.5 rounded-lg border border-slate-200 hover:border-black bg-slate-50 hover:bg-white text-left transition-all cursor-pointer flex items-center justify-between"
-              >
-                <span className="font-semibold text-slate-800">Heat Island &amp; Haven</span>
-                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
-              </button>
-
-              <button
                 onClick={() => onNavigateToTab('analytics')}
                 className="p-2.5 rounded-lg border border-slate-200 hover:border-black bg-slate-50 hover:bg-white text-left transition-all cursor-pointer flex items-center justify-between"
               >
                 <span className="font-semibold text-slate-800">Waste Analytics</span>
+                <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
+              </button>
+
+              <button
+                onClick={() => onNavigateToTab('pipeline')}
+                className="p-2.5 rounded-lg border border-slate-200 hover:border-black bg-slate-50 hover:bg-white text-left transition-all cursor-pointer flex items-center justify-between"
+              >
+                <span className="font-semibold text-slate-800">Authority Engine</span>
                 <ChevronRight className="w-3.5 h-3.5 text-slate-400" />
               </button>
             </div>

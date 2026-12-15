@@ -74,11 +74,9 @@ export const LiveFeedView: React.FC<LiveFeedViewProps> = ({
       <div className="flex items-center gap-2 overflow-x-auto custom-scrollbar pb-1">
         {[
           { id: 'all', label: 'All Live Reports' },
-          { id: 'litter_pile', label: 'Garbage' },
-          { id: 'overflow', label: 'Bin Overflow' },
-          { id: 'blocked_drain', label: 'Drainage' },
-          { id: 'waterlogging', label: 'Waterlogging' },
-          { id: 'bin_empty', label: 'Clean Areas' }
+          { id: 'garbage_overflow', label: 'Garbage / Overflow Bin' },
+          { id: 'drainage_waterlogging', label: 'Drainage / Waterlogging' },
+          { id: 'bin_empty', label: 'Clean' }
         ].map((cat) => (
           <button
             key={cat.id}

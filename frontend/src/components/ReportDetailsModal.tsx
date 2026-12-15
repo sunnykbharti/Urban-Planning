@@ -21,7 +21,7 @@ import {
   Building2,
   HardHat
 } from 'lucide-react';
-import { MaintenanceReport, ReportStatus } from '../types';
+import { MaintenanceReport, ReportStatus, UserRole } from '../types';
 import { resolveMediaUrl } from '../api/client';
 import { getSeverityBadge } from './StudentDashboard';
 
@@ -31,6 +31,7 @@ interface ReportDetailsModalProps {
   onUpdateStatus: (reportId: string, newStatus: ReportStatus, note?: string) => void;
   onAssignTeam: (reportId: string, teamName: string) => void;
   onViewOnMap: (report: MaintenanceReport) => void;
+  userRole?: UserRole;
 }
 
 export const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
@@ -38,7 +39,8 @@ export const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
   onClose,
   onUpdateStatus,
   onAssignTeam,
-  onViewOnMap
+  onViewOnMap,
+  userRole = 'student'
 }) => {
   const [newNote, setNewNote] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<ReportStatus>(report?.status || 'pending');
@@ -58,7 +60,10 @@ export const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
 
   if (!report) return null;
 
-  const isResolved = report.status === 'resolved';
+  const isStudent = userRole === 'student';
+  const normStatus = (report.status || '').toLowerCase();
+  const isResolved = normStatus === 'resolved' || normStatus === 'closed';
+  const isCrewAssigned = normStatus === 'in_progress' || normStatus === 'dispatched' || normStatus === 'assigned';
   const isCctv = report.source?.type === 'CCTV_FIXED' || report.reportedBy?.role?.includes('cctv') || report.reportedBy?.name?.includes('CCTV');
   const detection = report.garbageDetection;
   const sev = getSeverityBadge(report.severity);
@@ -100,9 +105,11 @@ export const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
         {/* Header */}
         <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
           <div className="flex items-center gap-2.5 min-w-0">
-            <span className="text-xs font-mono font-bold bg-slate-900 text-white px-2 py-0.5 rounded">
-              {report.ticketNumber || report.id}
-            </span>
+            {!isStudent && (
+              <span className="text-xs font-mono font-bold bg-slate-900 text-white px-2 py-0.5 rounded">
+                {report.ticketNumber || report.id}
+              </span>
+            )}
             <h2 className="text-sm font-bold text-slate-900 truncate max-w-md">
               {report.title}
             </h2>
@@ -142,34 +149,46 @@ export const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
             </div>
 
             <span className={`text-[11px] font-semibold px-2 py-0.5 rounded border ${
-              isResolved ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-900 border-amber-200'
+              isResolved
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                : isCrewAssigned
+                ? 'bg-amber-50 text-amber-900 border-amber-200'
+                : 'bg-rose-50 text-rose-800 border-rose-200'
             }`}>
-              {isResolved ? 'Cleaned & Verified' : 'Remediation Active'}
+              {isStudent
+                ? (isResolved ? 'Cleaned' : isCrewAssigned ? 'Crew Assigned' : 'Reported')
+                : (isResolved ? 'Cleaned & Verified' : 'Remediation Active')}
             </span>
           </div>
 
-          {/* CCTV Provenance or Citizen Source Callout */}
+          {/* Provenance Callout */}
           <div className="p-3 rounded border border-slate-200 bg-white space-y-1.5">
             <div className="flex items-center justify-between text-slate-700 font-semibold">
               <span className="flex items-center gap-1.5">
                 {isCctv ? <Video className="w-4 h-4 text-slate-600" /> : <User className="w-4 h-4 text-slate-600" />}
-                <span>Provenance: {isCctv ? `CCTV Camera (${report.source?.sensorId || 'Cam 04 - Library Quad'})` : `Citizen Report by ${report.reportedBy?.name || 'Campus Member'}`}</span>
+                <span>
+                  {isStudent
+                    ? (isCctv ? 'Detected via Automated Campus Camera' : `Reported by ${report.reportedBy?.name || 'Campus Member'}`)
+                    : `Provenance: ${isCctv ? `CCTV Camera (${report.source?.sensorId || 'Cam 04 - Library Quad'})` : `Citizen Report by ${report.reportedBy?.name || 'Campus Member'}`}`}
+                </span>
               </span>
-              {isCctv && (
+              {!isStudent && isCctv && (
                 <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.2 rounded border border-slate-200 font-mono">
                   Simulated Demo Feed
                 </span>
               )}
             </div>
 
-            {isCctv ? (
-              <p className="text-[11px] text-slate-500">
-                Automated computer-vision detection. Garbage detected in 2 of 3 consecutive temporal frames (Confidence: {Math.round((report.confidence || 0.88) * 100)}%).
-              </p>
-            ) : (
-              <p className="text-[11px] text-slate-500">
-                Logged directly via citizen portal. Department: {report.reportedBy?.role || 'B.Tech Student (UIET CSE)'}.
-              </p>
+            {!isStudent && (
+              isCctv ? (
+                <p className="text-[11px] text-slate-500">
+                  Automated computer-vision detection. Garbage detected in 2 of 3 consecutive temporal frames (Confidence: {Math.round((report.confidence || 0.88) * 100)}%).
+                </p>
+              ) : (
+                <p className="text-[11px] text-slate-500">
+                  Logged directly via citizen portal. Department: {report.reportedBy?.role || 'B.Tech Student (UIET CSE)'}.
+                </p>
+              )
             )}
           </div>
 
@@ -221,8 +240,8 @@ export const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
             </div>
           </div>
 
-          {/* Honest Metric Estimations (No fake facts) */}
-          {estAmount && (
+          {/* Honest Metric Estimations (Staff Only) */}
+          {!isStudent && estAmount && (
             <div className="p-3 rounded border border-slate-200 bg-slate-50 space-y-2">
               <div className="flex items-center justify-between">
                 <span className="font-bold text-slate-800 flex items-center gap-1 text-[11px]">
@@ -260,41 +279,43 @@ export const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
           {/* Description & Citizen Observations */}
           <div>
             <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[11px] mb-1">
-              Field Description &amp; Notes
+              {isStudent ? 'Report Details' : 'Field Description & Notes'}
             </h4>
             <p className="p-2.5 rounded border border-slate-200 bg-white text-slate-800 leading-relaxed">
               {report.description || 'No additional observation notes provided.'}
             </p>
           </div>
 
-          {/* Dispatch Assignment & SLA */}
-          <div className="p-3 rounded border border-slate-200 bg-slate-50 space-y-2">
-            <h4 className="font-bold text-slate-800 flex items-center gap-1 text-[11px]">
-              <HardHat className="w-3.5 h-3.5 text-slate-600" />
-              <span>Assigned Sanitation Team &amp; Protocol</span>
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-              <div>
-                <span className="text-slate-500 block">Responsible Team:</span>
-                <span className="font-semibold text-slate-800">{selectedTeam}</span>
-              </div>
-              <div>
-                <span className="text-slate-500 block">Standard Protocol SLA:</span>
-                <span className="font-mono font-semibold text-slate-800">{report.slaMinutes || 120} minutes response</span>
+          {/* Dispatch Assignment & SLA (Reserved for Beat Lead / Estate Admin) */}
+          {!isStudent && (
+            <div className="p-3 rounded border border-slate-200 bg-slate-50 space-y-2">
+              <h4 className="font-bold text-slate-800 flex items-center gap-1 text-[11px]">
+                <HardHat className="w-3.5 h-3.5 text-slate-600" />
+                <span>Assigned Sanitation Team &amp; Protocol</span>
+              </h4>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+                <div>
+                  <span className="text-slate-500 block">Responsible Team:</span>
+                  <span className="font-semibold text-slate-800">{selectedTeam}</span>
+                </div>
+                <div>
+                  <span className="text-slate-500 block">Standard Protocol SLA:</span>
+                  <span className="font-mono font-semibold text-slate-800">{report.slaMinutes || 120} minutes response</span>
+                </div>
               </div>
             </div>
-          </div>
+          )}
 
-          {/* Resolution Audit Trail Timeline */}
+          {/* Status Timeline */}
           <div>
             <h4 className="font-bold text-slate-700 uppercase tracking-wider text-[11px] mb-1.5">
-              Resolution Audit Trail
+              {isStudent ? 'Cleanup Progress' : 'Resolution Audit Trail'}
             </h4>
             <div className="space-y-1.5">
               <div className="p-2 rounded border border-slate-200 bg-white flex justify-between items-start text-[11px]">
                 <div>
-                  <span className="font-semibold text-slate-900">Incident Reported</span>
-                  <p className="text-slate-500 mt-0.5">Logged into CSJMU municipal precinct registry</p>
+                  <span className="font-semibold text-slate-900">Reported</span>
+                  <p className="text-slate-500 mt-0.5">Logged for campus maintenance review</p>
                 </div>
                 <span className="text-slate-400 font-mono text-[10px]">{report.timeAgo || 'Recently'}</span>
               </div>
@@ -302,7 +323,7 @@ export const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
               {report.updates && report.updates.map((up) => (
                 <div key={up.id} className="p-2 rounded border border-slate-200 bg-white flex justify-between items-start text-[11px]">
                   <div>
-                    <span className="font-semibold text-slate-900">{up.author}</span>
+                    <span className="font-semibold text-slate-900">{isStudent ? 'Campus Facilities Update' : up.author}</span>
                     <p className="text-slate-500 mt-0.5">{up.message}</p>
                   </div>
                   <span className="text-slate-400 font-mono text-[10px]">{up.timestamp}</span>
@@ -333,13 +354,15 @@ export const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
             >
               Close
             </button>
-            <button
-              onClick={handleSaveUpdates}
-              className="px-4 py-1.5 rounded bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer flex items-center gap-1.5"
-            >
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>Update Status</span>
-            </button>
+            {!isStudent && (
+              <button
+                onClick={handleSaveUpdates}
+                className="px-4 py-1.5 rounded bg-blue-700 hover:bg-blue-800 text-white font-semibold text-xs shadow-xs transition-colors cursor-pointer flex items-center gap-1.5"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                <span>Update Status</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

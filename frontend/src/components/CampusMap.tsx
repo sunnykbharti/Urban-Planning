@@ -88,31 +88,37 @@ export const CampusMap: React.FC<CampusMapProps> = ({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-stretch">
           {blocks.slice(0, 10).map(block => {
-            const hasUrgent = block.urgentCount > 0;
+            const isRequiresAttention = block.condition === 'Requires Attention' || block.urgentCount > 0;
+            const isFair = !isRequiresAttention && block.condition === 'Fair';
+            const cardStyle = isRequiresAttention
+              ? 'border-rose-200 border-l-rose-500 bg-rose-50/40'
+              : isFair
+              ? 'border-amber-200 border-l-amber-500 bg-amber-50/40'
+              : 'border-emerald-200 border-l-emerald-500 bg-emerald-50/40';
+            const condTextColor = isRequiresAttention
+              ? 'text-rose-700'
+              : isFair
+              ? 'text-amber-700'
+              : 'text-emerald-700';
+
             return (
               <div 
                 key={block.id}
-                className={`p-2.5 rounded-lg border text-xs transition-all ${
-                  hasUrgent 
-                    ? 'border-red-200 bg-red-50/30' 
-                    : 'border-slate-200 bg-slate-50/50 hover:bg-white'
-                }`}
+                className={`p-3 rounded-lg border border-l-[3px] text-xs h-full min-h-[84px] flex flex-col justify-between transition-colors ${cardStyle}`}
               >
-                <div className="flex items-center justify-between mb-1">
-                  <span className="font-bold text-slate-800 truncate" title={block.name}>
+                <div className="flex items-start justify-between gap-1.5">
+                  <span className="font-bold text-slate-900 leading-snug line-clamp-1" title={block.name}>
                     {block.shortCode || block.name}
                   </span>
-                  {hasUrgent && (
-                    <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
+                  {isRequiresAttention && (
+                    <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0 mt-1" />
                   )}
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-500">
-                  <span>{block.activeReportsCount} issues</span>
-                  <span className={`font-semibold ${
-                    block.condition === 'Good' ? 'text-emerald-700' : hasUrgent ? 'text-red-700' : 'text-amber-700'
-                  }`}>
+                <div className="flex items-center justify-between gap-2 text-[11px] pt-2 mt-auto border-t border-slate-200/50">
+                  <span className="text-slate-600 tabular-nums whitespace-nowrap">{block.activeReportsCount} issues</span>
+                  <span className={`font-semibold whitespace-nowrap ${condTextColor}`}>
                     {block.condition}
                   </span>
                 </div>

@@ -25,12 +25,12 @@ import {
   Info,
   Droplet,
   Ban,
-  AlertCircle,
-  Waves
+  AlertCircle
 } from 'lucide-react';
 import { ReportCategory, ReportSeverity, MaintenanceReport, GarbageDetectionResult, BoundingBox } from '../types';
 import { samplePhotos } from '../data/mockData';
 import { uploadAndDetectGarbageAPI } from '../api/client';
+import { getLocationCoordinates } from '../data/csjmuGeoData';
 
 interface ReportIssueDrawerProps {
   isOpen: boolean;
@@ -38,6 +38,7 @@ interface ReportIssueDrawerProps {
   onSubmitReport: (newReport: Omit<MaintenanceReport, 'id' | 'createdAt' | 'timeAgo'>) => void;
   prefilledLocation?: string;
   prefilledCoords?: { x: number; y: number };
+  prefilledGps?: { latitude: number; longitude: number };
 }
 
 export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
@@ -45,7 +46,8 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
   onClose,
   onSubmitReport,
   prefilledLocation = 'UIET Block 1',
-  prefilledCoords = { x: 38, y: 38 }
+  prefilledCoords = { x: 38, y: 46 },
+  prefilledGps
 }) => {
   const [location, setLocation] = useState<string>(prefilledLocation);
   const [category, setCategory] = useState<ReportCategory | ''>('');
@@ -157,16 +159,16 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
       const allUnwanted = Array.from(new Set(allDets.flatMap(d => d.unwantedObjects || [])));
       const totalWeight = Math.round(allDets.reduce((acc: number, d: GarbageDetectionResult) => acc + (d.estimatedAmount?.weightKg || 0), 0) * 10) / 10;
 
-      // Form fields: accurately auto-select detected category (strictly restricted to the 5 classes)
+      // Form fields: accurately auto-select detected category (strictly restricted to the 3 classes)
       if (anyGarbage) {
-        const hasDrain = allDets.some(d => d.primaryClass === 'blocked_drain');
-        const hasWaterlogging = allDets.some(d => d.primaryClass === 'waterlogging');
-        const hasOverflow = allDets.some(d => d.primaryClass === 'overflow');
-
-        if (hasDrain) setCategory('blocked_drain');
-        else if (hasWaterlogging) setCategory('waterlogging');
-        else if (hasOverflow) setCategory('overflow');
-        else setCategory(suggestedCategory || 'litter_pile');
+        const hasDrainOrWater = allDets.some(
+          d => d.primaryClass === 'drainage_waterlogging' || (d.primaryClass as string) === 'blocked_drain' || (d.primaryClass as string) === 'waterlogging'
+        );
+        if (hasDrainOrWater) {
+          setCategory('drainage_waterlogging');
+        } else {
+          setCategory(suggestedCategory === 'drainage_waterlogging' ? 'drainage_waterlogging' : 'garbage_overflow');
+        }
       } else {
         setCategory('bin_empty');
       }
@@ -267,6 +269,13 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
       ? Math.round(allDets.reduce((acc: number, d: GarbageDetectionResult) => acc + (d.estimatedAmount?.volumeM3 || 0), 0) * 100) / 100
       : detectionResult?.estimatedAmount?.volumeM3;
 
+    const isSamePrefilledLoc = prefilledLocation && location === prefilledLocation;
+    const resolvedGeo = getLocationCoordinates(
+      location,
+      isSamePrefilledLoc ? prefilledCoords : undefined,
+      isSamePrefilledLoc ? prefilledGps : undefined
+    );
+
     setTimeout(() => {
       onSubmitReport({
         title: generatedTitle,
@@ -275,7 +284,9 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
         severity,
         status: 'pending',
         location,
-        coordinates: prefilledCoords,
+        blockId: resolvedGeo.blockId,
+        coordinates: resolvedGeo.coordinates,
+        gps: resolvedGeo.gps,
         imageUrl: primaryImage,
         imageUrls: effectiveUrls,
         beforeImageUrl: primaryImage,
@@ -331,24 +342,13 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
               Submit photo evidence to lodge a campus maintenance report.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleClearCanvas}
-              className="text-xs text-rose-600 hover:text-rose-800 hover:bg-rose-50 px-2.5 py-1.5 rounded-lg border border-rose-200 transition-colors flex items-center gap-1 cursor-pointer"
-              title="Clear all photos and reset form"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Clear Canvas</span>
-            </button>
-            <button
-              onClick={onClose}
-              aria-label="Close"
-              className="text-slate-500 hover:bg-slate-100 hover:text-slate-900 rounded-lg p-2 transition-colors cursor-pointer"
-            >
-              <X className="w-5 h-5" />
-            </button>
-          </div>
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            className="text-slate-500 hover:bg-slate-100 hover:text-slate-900 rounded-lg p-2 transition-colors cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </header>
 
         {/* Form Content - 2-Column Responsive Layout */}
@@ -519,24 +519,34 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
                   <span className="text-[10px] uppercase font-bold text-slate-400 block mb-2 tracking-wider">
                     Or select a CSJMU campus sample
                   </span>
-                  <div className="flex justify-center gap-2 overflow-x-auto py-1">
-                    {samplePhotos.slice(0, 3).map((sample, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        onClick={(e) => {
-                          e.preventDefault();
-                          handleApplySamplePhoto(sample);
-                        }}
-                        className="text-left p-1 rounded-lg border border-slate-200 bg-white hover:border-blue-500 hover:shadow-xs transition-all flex items-center gap-1.5 shrink-0 cursor-pointer"
-                      >
-                        <img src={sample.url} alt={sample.title} className="w-9 h-9 rounded object-cover" />
-                        <div className="text-[10px] pr-1">
-                          <p className="font-semibold text-slate-800 leading-tight">{sample.title}</p>
-                          <span className="text-[9px] text-slate-400 uppercase">{sample.category}</span>
-                        </div>
-                      </button>
-                    ))}
+                  <div className="relative overflow-hidden">
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 left-0 w-4 bg-gradient-to-r from-slate-50/95 to-transparent z-10"
+                    />
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 right-0 w-4 bg-gradient-to-l from-slate-50/95 to-transparent z-10"
+                    />
+                    <div className="flex items-stretch justify-start gap-2.5 overflow-x-auto px-3 py-1.5 custom-scrollbar">
+                      {samplePhotos.map((sample, i) => (
+                        <button
+                          key={i}
+                          type="button"
+                          onClick={(e) => {
+                            e.preventDefault();
+                            handleApplySamplePhoto(sample);
+                          }}
+                          className="text-left p-1.5 rounded-lg border border-slate-200 bg-white hover:border-blue-500 hover:shadow-xs transition-all flex items-center gap-2 shrink-0 max-w-[190px] cursor-pointer"
+                        >
+                          <img src={sample.url} alt={sample.title} className="w-9 h-9 rounded object-cover shrink-0" />
+                          <div className="text-[10px] min-w-0 pr-0.5">
+                            <p className="font-semibold text-slate-800 leading-tight truncate">{sample.title}</p>
+                            <span className="text-[9px] text-slate-400 uppercase block truncate">{sample.category.replace('_', ' ')}</span>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -586,16 +596,14 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
 
               {/* Category Selector */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
                   3. Issue Category
                 </label>
-                <div className="grid grid-cols-2 gap-2 p-0.5">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {[
-                    { id: 'litter_pile', label: 'Garbage', icon: Trash2, color: 'text-emerald-700 bg-emerald-50 border-emerald-300' },
-                    { id: 'overflow', label: 'Bin Overflow', icon: Trash2, color: 'text-rose-700 bg-rose-50 border-rose-300' },
-                    { id: 'blocked_drain', label: 'Drainage', icon: Droplet, color: 'text-indigo-700 bg-indigo-50 border-indigo-300' },
-                    { id: 'waterlogging', label: 'Waterlogging', icon: Waves, color: 'text-blue-700 bg-blue-50 border-blue-300' },
-                    { id: 'bin_empty', label: 'Clean Areas', icon: ShieldCheck, color: 'text-slate-700 bg-slate-100 border-slate-300' }
+                    { id: 'garbage_overflow', label: 'Garbage / Overflow Bin', icon: Trash2, color: 'text-rose-700 bg-rose-50 border-rose-300' },
+                    { id: 'drainage_waterlogging', label: 'Drainage / Waterlogging', icon: Droplet, color: 'text-indigo-700 bg-indigo-50 border-indigo-300' },
+                    { id: 'bin_empty', label: 'Clean', icon: ShieldCheck, color: 'text-emerald-700 bg-emerald-50 border-emerald-300' }
                   ].map((cat) => {
                     const Icon = cat.icon;
                     const isSelected = category === cat.id;
@@ -604,12 +612,12 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
                         key={cat.id}
                         type="button"
                         onClick={() => setCategory(cat.id as ReportCategory)}
-                        className={`p-2.5 rounded-lg border text-left transition-all flex items-center gap-2 cursor-pointer ${
+                        className={`px-2.5 py-2.5 rounded-lg border text-left transition-all flex flex-col items-start gap-1.5 min-w-0 cursor-pointer ${
                           isSelected ? `${cat.color} ring-1 ring-offset-1` : 'bg-white border-slate-200 hover:border-slate-300 text-slate-700'
                         }`}
                       >
-                        <Icon className="w-4 h-4 shrink-0" />
-                        <span className="text-xs font-semibold">{cat.label}</span>
+                        <Icon className="w-3.5 h-3.5 shrink-0" />
+                        <span className="text-xs leading-snug font-semibold break-words w-full">{cat.label}</span>
                       </button>
                     );
                   })}
@@ -656,7 +664,7 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
                     <span>
                       {category && category !== 'bin_empty'
                         ? `You classified this as "${category.replace('_', ' ')}". Housekeeping & maintenance crew will inspect according to your category selection.`
-                        : 'Work orders are disabled for Clean Areas (bin_empty). Select Garbage, Bin Overflow, Drainage, or Waterlogging above to lodge an issue.'}
+                        : 'Work orders are disabled for Clean (bin_empty). Select Garbage / Overflow Bin or Drainage / Waterlogging above to lodge an issue.'}
                     </span>
                   </div>
                 </div>

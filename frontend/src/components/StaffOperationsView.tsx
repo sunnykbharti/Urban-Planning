@@ -52,6 +52,13 @@ export interface SweepSchedule {
   inspectedPoints: number;
 }
 
+function normalizeWorkOrderStatus(status?: string): 'pending' | 'in_progress' | 'resolved' {
+  const s = (status || '').toLowerCase();
+  if (s === 'resolved' || s === 'closed') return 'resolved';
+  if (s === 'in_progress' || s === 'dispatched' || s === 'assigned') return 'in_progress';
+  return 'pending';
+}
+
 export const StaffOperationsView: React.FC<StaffOperationsViewProps> = ({
   reports,
   onSelectReport,
@@ -152,11 +159,10 @@ export const StaffOperationsView: React.FC<StaffOperationsViewProps> = ({
     }
   ];
 
-  // Filtered staff ticket queue
+  // Filtered staff ticket queue (synced case-insensitively across backend/local statuses)
   const queueReports = reports.filter(r => {
-    if (statusFilter === 'pending' && r.status !== 'pending') return false;
-    if (statusFilter === 'in_progress' && r.status !== 'in_progress') return false;
-    if (statusFilter === 'resolved' && r.status !== 'resolved') return false;
+    const normStatus = normalizeWorkOrderStatus(r.status);
+    if (statusFilter !== 'all' && normStatus !== statusFilter) return false;
 
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
@@ -255,7 +261,7 @@ export const StaffOperationsView: React.FC<StaffOperationsViewProps> = ({
                   <th className="py-2.5 px-3">Source</th>
                   <th className="py-2.5 px-3">Assigned crew</th>
                   <th className="py-2.5 px-3">Status</th>
-                  <th className="py-2.5 px-3 text-right"></th>
+                  <th className="py-2.5 px-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -265,9 +271,10 @@ export const StaffOperationsView: React.FC<StaffOperationsViewProps> = ({
                   const sevColor = s === 'critical' ? 'text-rose-700 bg-rose-50 border-rose-200' : s === 'urgent' || s === 'high' ? 'text-amber-800 bg-amber-50 border-amber-200' : 'text-slate-700 bg-slate-100 border-slate-200';
                   const sevLabel = s === 'critical' ? 'Critical' : s === 'urgent' || s === 'high' ? 'High' : 'Normal';
 
-                  // Realistic crew names
+                  // Realistic crew names & synced status
                   const rawCrew = typeof report.assignedTeam === 'object' ? report.assignedTeam?.name || report.assignedTeam?.teamName : report.assignedTeam;
                   const crewName = !rawCrew ? null : rawCrew.toLowerCase().includes('ramesh') || rawCrew.toLowerCase().includes('beat 01') ? "Ramesh's crew" : rawCrew.toLowerCase().includes('sanitation') || rawCrew.toLowerCase().includes('beat 02') ? "Hostel maintenance" : rawCrew.toLowerCase().includes('workshop') || rawCrew.toLowerCase().includes('electrical') ? "Electrical unit" : rawCrew;
+                  const normStatus = normalizeWorkOrderStatus(report.status);
 
                   return (
                     <tr 
@@ -313,25 +320,47 @@ export const StaffOperationsView: React.FC<StaffOperationsViewProps> = ({
                         )}
                       </td>
                       <td className="py-2.5 px-3 whitespace-nowrap">
-                        {report.status === 'resolved' ? (
-                          <span className="text-[11px] font-medium text-emerald-700">Resolved</span>
-                        ) : report.status === 'in_progress' ? (
-                          <span className="text-[11px] font-medium text-indigo-700">In progress</span>
+                        {normStatus === 'resolved' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
+                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                            Resolved
+                          </span>
+                        ) : normStatus === 'in_progress' ? (
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                            In Progress
+                          </span>
                         ) : (
-                          <span className="text-[11px] font-medium text-slate-600">Pending</span>
+                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-zinc-100 text-zinc-700 border border-zinc-200">
+                            <span className="w-1.5 h-1.5 rounded-full bg-zinc-500" />
+                            Pending
+                          </span>
                         )}
                       </td>
                       <td className="py-2.5 px-3 text-right whitespace-nowrap">
-                        <button
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            onSelectReport(report);
-                          }}
-                          className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
-                          title="Options"
-                        >
-                          <MoreVertical className="w-4 h-4" />
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectReport(report);
+                            }}
+                            className="px-2 py-1 rounded text-[11px] font-medium text-slate-700 hover:text-black hover:bg-slate-100 border border-transparent hover:border-slate-200 transition-colors cursor-pointer"
+                          >
+                            {crewName ? 'Inspect \u2192' : 'Assign'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onSelectReport(report);
+                            }}
+                            className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer"
+                            title="More actions"
+                          >
+                            <MoreVertical className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );

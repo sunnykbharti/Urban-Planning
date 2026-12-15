@@ -151,7 +151,7 @@ export const TermsAndConditionsView: React.FC<TermsAndConditionsViewProps> = ({ 
             <h2>Geospatial Cartography &amp; Intellectual Property</h2>
           </div>
           <p className="text-xs text-slate-600 leading-relaxed">
-            All GIS boundary data, UIET architectural polygon footprints, microclimate thermal island models, and algorithmic routing rules 
+            All GIS boundary data, UIET architectural polygon footprints, drainage zone overlays, and algorithmic routing rules 
             are proprietary assets of Chhatrapati Shahu Ji Maharaj University. Unauthorized extraction, commercial scraping, or publication 
             of raw campus security camera coordinates without written authorization from the Registrar is an actionable offense.
           </p>

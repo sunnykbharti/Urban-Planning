@@ -41,6 +41,7 @@ from sklearn.metrics import accuracy_score
 MODEL_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
 PIPELINE_PATH = os.path.join(MODEL_DIR, "waste_ml_pipeline.joblib")
 
+DEFAULT_ISSUE_THRESHOLD = 0.50
 CLEAN_SUBCLASSES = ("bin_empty", "clean_bin", "clean_drain", "clean_street")
 
 # Subdirectory -> granular clean target mapping inside `TRAINING DATA/clean_areas/`
@@ -52,10 +53,16 @@ CLEAN_SUBDIR_CLASS = {
     "k_outdoor_empty": "clean_bin",
     "rf_closed_manhole": "clean_drain",
     "rf_good_manhole": "clean_drain",
+    "rf_clean_drains_v2": "clean_drain",
     "k_clean_room": "clean_street",
     "k_good_road": "clean_street",
     "k_indian_campus_clean": "clean_street",
 }
+
+
+PUBLIC_CLASSES = ["bin_empty", "drainage_waterlogging", "garbage_overflow"]
+DRAINAGE_WATERLOGGING_SUBCLASSES = {"blocked_drain", "waterlogging", "drainage_waterlogging"}
+GARBAGE_OVERFLOW_SUBCLASSES = {"litter_pile", "overflow", "garbage_overflow", "bin_full", "bin_partial", "garbage"}
 
 
 def is_clean_class(label: str) -> bool:
@@ -64,8 +71,16 @@ def is_clean_class(label: str) -> bool:
 
 
 def normalize_public_class(label: str) -> str:
-    """Maps granular clean training targets back to the public `bin_empty` contract."""
-    return "bin_empty" if is_clean_class(label) else label
+    """Maps granular training targets and legacy labels into the 3 public categories."""
+    if not label:
+        return "bin_empty"
+    if is_clean_class(label):
+        return "bin_empty"
+    if label in DRAINAGE_WATERLOGGING_SUBCLASSES:
+        return "drainage_waterlogging"
+    if label in GARBAGE_OVERFLOW_SUBCLASSES:
+        return "garbage_overflow"
+    return "garbage_overflow"
 
 
 # Respective dataset directory -> default class mapping
@@ -495,13 +510,14 @@ class WasteMLPipeline:
     and calibrated L2-regularized Logistic Regression classifiers for high generalization across small classes.
     """
 
-    def __init__(self, cv_weight: float = 0.10):
+    def __init__(self, cv_weight: float = 0.10, issue_threshold: float = DEFAULT_ISSUE_THRESHOLD):
         self.cv_weight = cv_weight
+        self.issue_threshold = float(issue_threshold)
         self.scaler = StandardScaler()
         self.is_waste_lr = LogisticRegression(C=10.0, class_weight='balanced', max_iter=2000, random_state=42)
         self.category_lr = LogisticRegression(C=15.0, class_weight='balanced', max_iter=2000, random_state=42)
         self.classes_ = ["blocked_drain", "clean_bin", "clean_drain", "clean_street", "litter_pile", "overflow", "waterlogging"]
-        self.public_classes_ = ["bin_empty", "blocked_drain", "litter_pile", "overflow", "waterlogging"]
+        self.public_classes_ = ["bin_empty", "drainage_waterlogging", "garbage_overflow"]
         self.is_fitted = False
         self.trained_samples_count = 0
         self.cv_oof_accuracy = None
@@ -534,21 +550,25 @@ class WasteMLPipeline:
         self.public_classes_ = sorted({normalize_public_class(c) for c in self.classes_})
         self.is_fitted = True
 
-        # Evaluate train accuracy against public schema (`bin_empty` for clean targets)
+        # Evaluate train accuracy against the 3 public categories
         correct = 0
         for vec, true_lbl in zip(np.hstack([X_deep, X_cv]), y):
             if self.predict(vec)["primaryClass"] == normalize_public_class(true_lbl):
                 correct += 1
         train_acc = correct / max(1, len(y))
-        print(f"[MLPipeline] Training Accuracy: {train_acc * 100:.2f}%")
+        print(f"[MLPipeline] 3-Class Training Accuracy: {train_acc * 100:.2f}%")
         return train_acc
 
-    def predict(self, feature_vector: np.ndarray) -> dict:
+    def predict(self, feature_vector: np.ndarray, threshold_override: float = None) -> dict:
         """
         Performs inference on a single 2099-dimensional feature vector.
+        Uses `self.issue_threshold` (or `threshold_override`) on `combined_issue`
+        to calibrate Clean False-Alarm FPR vs. Issue Recall.
         """
         if not self.is_fitted:
             raise RuntimeError("Pipeline has not been trained yet.")
+
+        threshold = float(threshold_override if threshold_override is not None else getattr(self, "issue_threshold", DEFAULT_ISSUE_THRESHOLD))
 
         deep_feat = feature_vector[:2048].reshape(1, -1)
         cv_feat = feature_vector[2048:].reshape(1, -1)
@@ -569,43 +589,45 @@ class WasteMLPipeline:
         p_cat_issue = sum(prob_dict.get(c, 0.0) for c in issue_classes)
         p_cat_clean = sum(prob_dict.get(c, 0.0) for c in clean_classes)
 
-        # Multi-class linear probe primary decision with binary clean-guard tie-break
-        top_class = max(prob_dict, key=lambda c: prob_dict[c])
+        # Collapse 7 granular sub-classes into the 3 public categories
+        p_drain_water = prob_dict.get("blocked_drain", 0.0) + prob_dict.get("waterlogging", 0.0)
+        p_garbage_ov = prob_dict.get("litter_pile", 0.0) + prob_dict.get("overflow", 0.0)
+
         combined_clean = 0.75 * p_cat_clean + 0.25 * p_clean_binary
         combined_issue = 0.75 * p_cat_issue + 0.25 * p_waste_binary
 
-        if is_clean_class(top_class) or combined_clean > combined_issue:
+        if p_cat_clean >= max(p_drain_water, p_garbage_ov) or combined_issue < threshold:
             is_issue = False
             predicted_sub = max(clean_classes, key=lambda c: prob_dict.get(c, 0.0)) if clean_classes else "bin_empty"
             predicted_cat = "bin_empty"
+            class_label = "Clean"
             confidence = max(p_cat_clean, combined_clean)
+        elif p_drain_water >= p_garbage_ov:
+            is_issue = True
+            predicted_cat = "drainage_waterlogging"
+            predicted_sub = (
+                "blocked_drain"
+                if prob_dict.get("blocked_drain", 0.0) >= prob_dict.get("waterlogging", 0.0)
+                else "waterlogging"
+            )
+            class_label = "Drainage / Waterlogging"
+            confidence = max(p_drain_water, combined_issue)
         else:
             is_issue = True
-            best_issue_cat = max(issue_classes, key=lambda c: prob_dict.get(c, 0.0))
-            predicted_sub = best_issue_cat
-            predicted_cat = best_issue_cat
-            confidence = max(prob_dict.get(best_issue_cat, 0.5), combined_issue)
+            predicted_cat = "garbage_overflow"
+            predicted_sub = (
+                "overflow"
+                if prob_dict.get("overflow", 0.0) >= prob_dict.get("litter_pile", 0.0)
+                else "litter_pile"
+            )
+            class_label = "Garbage / Overflow Bin"
+            confidence = max(p_garbage_ov, combined_issue)
 
-        # Collapse clean sub-classes back to the 5 public schema probabilities
-        public_probs = {"bin_empty": round(float(p_cat_clean), 3)}
-        for ic in issue_classes:
-            public_probs[ic] = round(float(prob_dict.get(ic, 0.0)), 3)
-
-        if predicted_cat == "bin_empty":
-            is_issue = False
-            class_label = "Sanitary Clean Environment / Dustbin"
-        elif predicted_cat == "waterlogging":
-            is_issue = True
-            class_label = "Campus Waterlogging / Standing Water"
-        elif predicted_cat == "blocked_drain":
-            is_issue = True
-            class_label = "Blocked Storm Drain / Drainage Problem"
-        elif predicted_cat == "overflow":
-            is_issue = True
-            class_label = "Bin Overflow / Uncontained Waste"
-        else:
-            is_issue = True
-            class_label = "Municipal Litter Pile / Solid Waste"
+        public_probs = {
+            "bin_empty": round(float(p_cat_clean), 3),
+            "drainage_waterlogging": round(float(p_drain_water), 3),
+            "garbage_overflow": round(float(p_garbage_ov), 3),
+        }
 
         return {
             "isGarbageDetected": is_issue,
@@ -613,6 +635,8 @@ class WasteMLPipeline:
             "subClass": predicted_sub,
             "classLabel": class_label,
             "confidence": round(confidence, 2),
+            "combinedIssueScore": round(float(combined_issue), 4),
+            "thresholdUsed": round(threshold, 2),
             "probabilities": public_probs,
             "subClassProbabilities": {k: round(float(v), 3) for k, v in prob_dict.items()},
         }

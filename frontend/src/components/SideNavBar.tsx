@@ -9,13 +9,13 @@ import {
   Building2,
   Home,
   Shield,
-  Flame,
   Layers,
+  List,
   Activity,
-  TreeDeciduous,
   Scale,
   BookOpen,
-  Terminal
+  Terminal,
+  FileText
 } from 'lucide-react';
 import { ActiveTab, UserRole } from '../types';
 
@@ -85,15 +85,15 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
       )}
 
       {/* Sidebar */}
-      <aside className={`fixed left-0 top-16 h-[calc(100vh-4rem)] w-[240px] z-40 flex flex-col justify-between bg-white border-r border-gray-200 transition-transform duration-200 ${
+      <aside className={`fixed left-0 top-16 bottom-0 h-[calc(100vh-4rem)] w-[240px] z-40 flex flex-col bg-white border-r border-gray-200 transition-transform duration-200 ${
         isMobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:translate-x-0'
       }`}>
 
         {/* Top Section */}
-        <div className="flex flex-col pt-4">
+        <div className="flex flex-col flex-1 min-h-0 pt-3.5">
 
           {/* Report Button */}
-          <div className="px-3 mb-4">
+          <div className="px-3 mb-3 shrink-0">
             <button
               onClick={() => { onOpenReportDrawer(); if (onCloseMobile) onCloseMobile(); }}
               className="w-full py-2.5 px-3 rounded-lg font-medium text-sm bg-black text-white hover:bg-gray-800 flex items-center justify-center gap-2 cursor-pointer transition-colors"
@@ -104,15 +104,14 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
           </div>
 
           {/* Navigation */}
-          <nav className="flex flex-col gap-0.5 px-3 overflow-y-auto max-h-[calc(100vh-270px)]">
+          <nav className="flex flex-col gap-0.5 px-3 flex-1 overflow-y-auto custom-scrollbar">
 
-            {/* Student */}
+            {/* Student (Strictly citizen-focused: Campus Feed, My Reports, Explore campus) */}
             {isStudent && (
               <>
-                {navBtn('student_dashboard', 'Incidents', <Home className="w-4 h-4" />)}
-                {navBtn('operations', 'Operations', <Activity className="w-4 h-4" />)}
+                {navBtn('student_dashboard', 'Campus Feed', <Home className="w-4 h-4" />)}
+                {navBtn('my_reports', 'My Reports', <FileText className="w-4 h-4" />)}
                 {navBtn('map', 'Explore campus', <MapIcon className="w-4 h-4" />)}
-                {navBtn('heatisland', 'Shaded spots', <TreeDeciduous className="w-4 h-4" />)}
               </>
             )}
 
@@ -159,7 +158,6 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
                 </span>
                 {navBtn('cctv_pipeline', 'CCTV sweeps', <Layers className="w-4 h-4" />)}
                 {navBtn('map', 'Campus map', <MapIcon className="w-4 h-4" />)}
-                {navBtn('heatisland', 'Heat island', <Flame className="w-4 h-4" />)}
                 {navBtn('planning', 'Planning board', <LayoutGrid className="w-4 h-4" />)}
                 {navBtn('analytics', 'Waste analytics', <BarChart3 className="w-4 h-4" />)}
               </div>
@@ -167,24 +165,26 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
           </nav>
         </div>
 
-        {/* Bottom Section */}
-        <div className="flex flex-col gap-1 px-3 border-t border-gray-100 pt-2 pb-3">
+        {/* Bottom Section anchored tightly to bottom edge */}
+        <div className="mt-auto shrink-0 flex flex-col gap-1 px-3 border-t border-gray-100 pt-2 pb-2.5 bg-white">
           <button
             onClick={onOpenSettings}
-            className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-md text-xs text-gray-500 hover:bg-gray-50 hover:text-black transition-colors text-left cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-md text-xs text-gray-500 hover:bg-gray-50 hover:text-black transition-colors text-left cursor-pointer"
           >
             <Settings className="w-3.5 h-3.5 text-gray-400" />
             <span>Settings</span>
           </button>
 
-          {/* Compact links footer */}
-          <div className="px-3 py-1 text-[11px] text-gray-400 flex items-center justify-between">
+          {/* Compact links row */}
+          <div className="px-2.5 py-0.5 text-[11px] text-gray-400 flex items-center gap-2">
             {onNavigateToLanding && (
-              <button onClick={onNavigateToLanding} className="hover:text-gray-700 cursor-pointer">
-                Home
-              </button>
+              <>
+                <button onClick={onNavigateToLanding} className="hover:text-gray-700 cursor-pointer">
+                  Home
+                </button>
+                <span>&bull;</span>
+              </>
             )}
-            <span>&bull;</span>
             <button onClick={() => handleTabClick('terms' as ActiveTab)} className="hover:text-gray-700 cursor-pointer">
               Terms
             </button>
@@ -203,7 +203,7 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
               <p className="text-xs font-semibold text-gray-900 truncate leading-tight">
                 {currentProfile?.name || 'User'}
               </p>
-              <p className="text-[10px] text-gray-400 truncate">
+              <p className="text-[10px] text-gray-500 truncate">
                 {isDeveloper ? 'Lead Developer' : isStudent ? 'Student' : isBvg ? 'Field staff' : isManagement ? 'Management' : 'Admin'}
               </p>
             </div>
@@ -220,7 +220,7 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
           }`}
         >
           <LayoutGrid className="w-4 h-4" />
-          <span>Dashboard</span>
+          <span>{isStudent ? 'Campus Feed' : 'Dashboard'}</span>
         </button>
 
         <button
@@ -234,13 +234,13 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
         </button>
 
         <button
-          onClick={() => handleTabClick(isStudent ? 'heatisland' : 'operations')}
+          onClick={() => handleTabClick(isStudent ? 'my_reports' : 'operations')}
           className={`flex flex-col items-center justify-center gap-0.5 py-1 px-3 text-[10px] font-medium transition-colors ${
-            activeTab === 'heatisland' || activeTab === 'operations' ? 'text-[#001e40] font-semibold' : 'text-gray-400'
+            activeTab === 'my_reports' || activeTab === 'operations' ? 'text-[#001e40] font-semibold' : 'text-gray-400'
           }`}
         >
-          {isStudent ? <TreeDeciduous className="w-4 h-4" /> : <Activity className="w-4 h-4" />}
-          <span>{isStudent ? 'Shaded spots' : 'Operations'}</span>
+          {isStudent ? <FileText className="w-4 h-4" /> : <Activity className="w-4 h-4" />}
+          <span>{isStudent ? 'My Reports' : 'Operations'}</span>
         </button>
       </nav>
     </>

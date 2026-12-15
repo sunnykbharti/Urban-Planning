@@ -8,7 +8,13 @@ import {
   AlertCircle, 
   ArrowRight,
   ShieldCheck,
-  User
+  User,
+  Check,
+  HelpCircle,
+  Mail,
+  Phone,
+  X,
+  Building2
 } from 'lucide-react';
 import { UserRole, UserProfile, DEFAULT_PROFILES, UserCredential } from '../types';
 
@@ -29,6 +35,8 @@ export const LoginPageView: React.FC<LoginPageViewProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [rememberMe, setRememberMe] = useState<boolean>(true);
   const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [showHelpPopover, setShowHelpPopover] = useState<boolean>(false);
+  const [ssoNotice, setSsoNotice] = useState<string | null>(null);
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -191,16 +199,13 @@ export const LoginPageView: React.FC<LoginPageViewProps> = ({
 
     setError('Invalid University ID or password. Please check your credentials.');
     setIsLoading(false);
-
-    setError('Invalid University ID or password. Please try again.');
-    setIsLoading(false);
   };
 
   return (
-    <div className="min-h-screen bg-[#fafafa] text-gray-900 flex flex-col font-sans antialiased">
+    <div className="min-h-screen bg-[#FAFAFA] text-gray-900 flex flex-col font-sans antialiased">
       
-      {/* Top Bar – Uber-style black */}
-      <header className="w-full bg-black h-16 flex items-center px-6 sm:px-10 justify-between border-b border-gray-900">
+      {/* Top Bar – Minimalist black */}
+      <header className="w-full bg-black h-16 flex items-center px-6 sm:px-10 justify-between border-b border-zinc-900 relative z-30">
         <button
           onClick={onBackToLanding}
           className="inline-flex items-center gap-2 text-sm font-medium text-gray-300 hover:text-white transition-colors cursor-pointer"
@@ -216,41 +221,117 @@ export const LoginPageView: React.FC<LoginPageViewProps> = ({
           <span className="font-bold text-base tracking-tight text-white">Campusr</span>
         </div>
 
-        <a 
-          href="mailto:support@csjmu.ac.in" 
-          className="text-sm text-gray-400 hover:text-white transition-colors hidden sm:inline"
-        >
-          Help
-        </a>
+        {/* Help Trigger & Popover */}
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setShowHelpPopover((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-300 hover:text-white transition-colors cursor-pointer px-2 py-1 rounded-md hover:bg-zinc-900"
+          >
+            <HelpCircle className="w-4 h-4 text-gray-400" />
+            <span>Help</span>
+          </button>
+
+          {showHelpPopover && (
+            <>
+              <div
+                className="fixed inset-0 z-30"
+                onClick={() => setShowHelpPopover(false)}
+              />
+              <div className="absolute right-0 mt-2.5 w-80 bg-white border border-zinc-200 rounded-xl shadow-lg z-40 p-4 text-left text-xs text-zinc-700 space-y-3.5 animate-in fade-in duration-150">
+                <div className="flex items-center justify-between pb-2.5 border-b border-zinc-100">
+                  <span className="font-bold text-zinc-900 text-xs">CSJMU IT &amp; Estate Support</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowHelpPopover(false)}
+                    className="p-1 text-zinc-400 hover:text-zinc-900 rounded cursor-pointer"
+                    aria-label="Close help popover"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+
+                <div className="space-y-2 text-[11px]">
+                  <a
+                    href="mailto:support@csjmu.ac.in"
+                    className="flex items-center gap-2 text-zinc-700 hover:text-black transition-colors"
+                  >
+                    <Mail className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                    <span>support@csjmu.ac.in</span>
+                  </a>
+                  <div className="flex items-center gap-2 text-zinc-600">
+                    <Phone className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                    <span>Estate Helpdesk: +91 512 257 0452</span>
+                  </div>
+                </div>
+
+                {/* Operational Test Credentials (Developer intentionally excluded) */}
+                <div className="pt-2.5 border-t border-zinc-100 space-y-2">
+                  <span className="block text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+                    Campus Portal Test Accounts
+                  </span>
+                  <div className="space-y-1.5">
+                    {[
+                      { label: 'Student', id: 'sunny.student@csjmu.ac.in', pin: '1234' },
+                      { label: 'BVG Beat Lead', id: 'ramesh@bvg.in', pin: '1234' },
+                      { label: 'Estate Engineer', id: 'rksharma.estate@csjmu.ac.in', pin: '5678' }
+                    ].map((acct) => (
+                      <button
+                        key={acct.label}
+                        type="button"
+                        onClick={() => {
+                          setIdentifier(acct.id);
+                          setPassword(acct.pin);
+                          setError(null);
+                          setSsoNotice(null);
+                          setShowHelpPopover(false);
+                        }}
+                        className="w-full text-left px-2.5 py-2 rounded-lg bg-zinc-50 hover:bg-zinc-100 border border-zinc-200/80 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-semibold text-zinc-900 block leading-tight">{acct.label}</span>
+                          <span className="font-mono text-[10px] text-zinc-500 truncate block">{acct.id}</span>
+                        </div>
+                        <span className="font-mono text-[10px] font-semibold text-zinc-700 bg-white border border-zinc-200 px-1.5 py-0.5 rounded shrink-0">
+                          {acct.pin}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </>
+          )}
+        </div>
       </header>
 
       {/* Main Centered Login Box */}
-      <div className="flex-1 flex items-center justify-center p-4 sm:p-6 py-12">
+      <div className="flex-1 flex items-center justify-center p-4 sm:p-6 py-10">
         <div className="max-w-[420px] w-full">
           
           {/* Card Container */}
-          <div className="bg-white border border-gray-200/90 rounded-2xl p-8 sm:p-10 shadow-sm">
+          <div className="bg-white border border-zinc-200/90 rounded-2xl p-8 sm:p-9 shadow-sm">
             
             {/* Header */}
-            <div className="mb-8 text-center sm:text-left">
-              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-gray-900">
+            <div className="mb-7 text-center sm:text-left">
+              <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-zinc-900">
                 Sign in
               </h1>
-              <p className="text-sm text-gray-500 mt-2">
+              <p className="text-sm text-zinc-500 mt-1.5">
                 Enter your institutional ID or email to access your account.
               </p>
             </div>
 
             {/* Login Form */}
-            <form onSubmit={handleFormSubmit} className="space-y-5 text-sm">
+            <form onSubmit={handleFormSubmit} className="space-y-4 text-sm">
               
               {/* ID or Email Field */}
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-gray-700 mb-2">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700 mb-2">
                   University ID or Email
                 </label>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400">
                     <User className="w-4 h-4" />
                   </div>
                   <input
@@ -258,9 +339,12 @@ export const LoginPageView: React.FC<LoginPageViewProps> = ({
                     required
                     autoFocus
                     value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
+                    onChange={(e) => {
+                      setIdentifier(e.target.value);
+                      if (ssoNotice) setSsoNotice(null);
+                    }}
                     placeholder="e.g. roll number or email"
-                    className="w-full pl-10 pr-3.5 py-3 bg-gray-50 border border-gray-300 rounded-xl text-sm text-gray-900 placeholder-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent transition-all"
+                    className="w-full pl-10 pr-3.5 py-3 bg-zinc-50 border border-zinc-300 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent transition-all"
                   />
                 </div>
               </div>
@@ -268,12 +352,12 @@ export const LoginPageView: React.FC<LoginPageViewProps> = ({
               {/* Password Field */}
               <div>
                 <div className="flex items-center justify-between mb-2">
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-gray-700">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-zinc-700">
                     Password
                   </label>
                 </div>
                 <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                  <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-zinc-400">
                     <Lock className="w-4 h-4" />
                   </div>
                   <input
@@ -282,12 +366,13 @@ export const LoginPageView: React.FC<LoginPageViewProps> = ({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="••••••••"
-                    className="w-full pl-10 pr-11 py-3 bg-gray-50 border border-gray-300 rounded-xl text-sm text-gray-900 placeholder-gray-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent transition-all font-mono tracking-wider"
+                    className="w-full pl-10 pr-11 py-3 bg-zinc-50 border border-zinc-300 rounded-xl text-sm text-zinc-900 placeholder-zinc-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-black focus:border-transparent transition-all font-mono tracking-wider"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-gray-400 hover:text-gray-700 cursor-pointer transition-colors"
+                    className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-zinc-400 hover:text-zinc-700 cursor-pointer transition-colors"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -296,37 +381,55 @@ export const LoginPageView: React.FC<LoginPageViewProps> = ({
 
               {/* Error Notice */}
               {error && (
-                <div className="p-3 bg-red-50/90 border border-red-200 rounded-xl text-red-700 flex items-start gap-2.5 text-xs animate-in fade-in duration-150">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+                <div className="p-3 bg-rose-50/90 border border-rose-200 rounded-xl text-rose-700 flex items-start gap-2.5 text-xs animate-in fade-in duration-150">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
                   <span className="leading-relaxed">{error}</span>
                 </div>
               )}
 
-              {/* Remember Me & Forgot Password */}
+              {/* Samarth SSO Notice if triggered */}
+              {ssoNotice && !error && (
+                <div className="p-3 bg-zinc-50 border border-zinc-200 rounded-xl text-zinc-700 flex items-start gap-2.5 text-xs animate-in fade-in duration-150">
+                  <Building2 className="w-4 h-4 shrink-0 mt-0.5 text-zinc-600" />
+                  <span className="leading-relaxed">{ssoNotice}</span>
+                </div>
+              )}
+
+              {/* Remember Me (Custom Monochrome Checkbox) & Forgot Password */}
               <div className="flex items-center justify-between text-xs pt-1">
-                <label className="flex items-center gap-2 cursor-pointer text-gray-600 select-none">
+                <label className="flex items-center gap-2 cursor-pointer text-zinc-600 select-none">
                   <input
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 rounded border-gray-300 text-black focus:ring-black cursor-pointer"
+                    className="sr-only"
                   />
+                  <span
+                    aria-hidden="true"
+                    className={`w-4 h-4 rounded border flex items-center justify-center transition-colors ${
+                      rememberMe
+                        ? 'bg-black border-black text-white'
+                        : 'bg-white border-zinc-300 hover:border-zinc-400'
+                    }`}
+                  >
+                    {rememberMe && <Check className="w-3 h-3 stroke-[3]" />}
+                  </span>
                   <span>Remember this device</span>
                 </label>
                 <a 
                   href="mailto:support@csjmu.ac.in?subject=Password%20Reset%20Request" 
-                  className="text-gray-600 hover:text-black hover:underline transition-colors font-medium"
+                  className="text-zinc-600 hover:text-black hover:underline transition-colors font-medium"
                 >
                   Forgot password?
                 </a>
               </div>
 
-              {/* Submit Button */}
+              {/* Primary Submit Button */}
               <div className="pt-2">
                 <button
                   type="submit"
                   disabled={isLoading}
-                  className="w-full py-3.5 px-4 bg-black hover:bg-gray-800 disabled:opacity-60 text-white font-medium text-sm rounded-xl transition-all shadow-sm flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-3.5 px-4 bg-black hover:bg-zinc-800 disabled:opacity-60 text-white font-medium text-sm rounded-xl transition-all shadow-xs flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <span>{isLoading ? 'Signing in...' : 'Sign in'}</span>
                   {!isLoading && <ArrowRight className="w-4 h-4" />}
@@ -334,13 +437,33 @@ export const LoginPageView: React.FC<LoginPageViewProps> = ({
               </div>
             </form>
 
+            {/* Subtle Divider + Secondary CSJMU Samarth SSO Button */}
+            <div className="flex items-center gap-3 my-4">
+              <div className="h-px flex-1 bg-zinc-200" />
+              <span className="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">or</span>
+              <div className="h-px flex-1 bg-zinc-200" />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setError(null);
+                setSsoNotice('Enter your @csjmu.ac.in institutional email and portal password above to authenticate via Samarth directory.');
+                if (!identifier) setIdentifier('@csjmu.ac.in');
+              }}
+              className="w-full py-3 px-4 bg-white hover:bg-zinc-50 border border-zinc-300 hover:border-zinc-400 text-zinc-900 font-medium text-sm rounded-xl transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Building2 className="w-4 h-4 text-zinc-600" />
+              <span>Continue with CSJMU Samarth SSO</span>
+            </button>
+
           </div>
 
           {/* Institutional Trust Footnote */}
-          <div className="text-center text-xs text-gray-400 mt-8 space-y-1">
-            <div className="flex items-center justify-center gap-1.5 text-gray-500 font-medium">
+          <div className="text-center text-xs text-zinc-400 mt-5 space-y-1">
+            <div className="flex items-center justify-center gap-1.5 text-zinc-500 font-medium">
               <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-              <span>Institutional Single Sign-On • 256-Bit SSL Encrypted</span>
+              <span>Institutional Single Sign-On &bull; 256-Bit SSL Encrypted</span>
             </div>
             <div>Chhatrapati Shahu Ji Maharaj University, Kanpur</div>
           </div>

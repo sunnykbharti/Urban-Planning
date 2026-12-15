@@ -162,7 +162,7 @@ export const PrivacyPolicyView: React.FC<PrivacyPolicyViewProps> = ({ onBackToDa
             <ul className="list-disc list-inside space-y-1 text-slate-600">
               <li>Aggregate solid waste metric weights (metric tons per month).</li>
               <li>Boundary storm-drain overflow alerts impacting Kalyanpur public roadways.</li>
-              <li>Urban heat island canopy deficiency indexes for municipal afforestation campaigns.</li>
+              <li>Campus-wide sanitation &amp; stormwater drainage performance summaries.</li>
             </ul>
           </div>
           <p>

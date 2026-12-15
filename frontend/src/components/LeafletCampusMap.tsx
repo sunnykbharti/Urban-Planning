@@ -149,21 +149,16 @@ export const LeafletCampusMap: React.FC<LeafletCampusMapProps> = ({
     }).addTo(map);
     currentTileLayerRef.current = tileLayer;
 
-    // Create campus boundary polygon
+    // Create subtle campus perimeter boundary (without floating sticky cursor pill overlapping pins)
     const boundary = L.polygon(CSJMU_CAMPUS_BOUNDARY, {
       color: '#1d4ed8',
-      weight: 2.5,
+      weight: 2,
       dashArray: '6, 6',
       fillColor: '#3b82f6',
-      fillOpacity: 0.05
+      fillOpacity: 0.04,
+      interactive: false
     }).addTo(map);
     boundaryLayerRef.current = boundary;
-
-    // Boundary tooltip
-    boundary.bindTooltip(
-      '<div class="font-bold text-xs text-blue-900">CSJMU Kanpur University Perimeter</div>',
-      { sticky: true, className: 'csjmu-boundary-tooltip' }
-    );
 
     // Create Landmark Layer Group
     const landmarksGroup = L.layerGroup().addTo(map);
@@ -278,7 +273,7 @@ export const LeafletCampusMap: React.FC<LeafletCampusMapProps> = ({
     'main-gate': { size: [16, 16], anchor: [8, 8], labelOffsetClass: 'bottom-full mb-1.5' }
   };
 
-  // Update Landmark markers
+  // Update Landmark markers as neutral architectural pin markers (never phantom colored incident dots)
   useEffect(() => {
     if (!landmarksLayerRef.current || !mapRef.current) return;
     landmarksLayerRef.current.clearLayers();
@@ -288,12 +283,12 @@ export const LeafletCampusMap: React.FC<LeafletCampusMapProps> = ({
     const isZoomedIn = currentZoom >= 16.5;
 
     CSJMU_LANDMARKS.forEach(landmark => {
-      const cfg = landmarkAnchorMap[landmark.id] || { size: [16, 16], anchor: [8, 8], labelOffsetClass: 'top-full mt-1' };
+      const cfg = landmarkAnchorMap[landmark.id] || { size: [14, 14], anchor: [7, 7], labelOffsetClass: 'top-full mt-1' };
 
       const iconHtml = `
-        <div class="cursor-pointer select-none group relative flex items-center justify-center" style="width: 16px; height: 16px;">
-          <div class="w-2.5 h-2.5 rounded-full bg-slate-700 border-2 border-white shadow-xs"></div>
-          <div class="${isZoomedIn ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity whitespace-nowrap absolute ${cfg.labelOffsetClass} px-1.5 py-0.5 rounded text-[10px] font-semibold text-slate-800 bg-white/95 border border-slate-200 shadow-2xs pointer-events-none z-30">
+        <div class="cursor-pointer select-none group relative flex items-center justify-center" style="width: 14px; height: 14px;">
+          <div class="w-2 h-2 rounded-xs bg-slate-500 border border-white shadow-2xs"></div>
+          <div class="${isZoomedIn ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity whitespace-nowrap absolute ${cfg.labelOffsetClass} px-1.5 py-0.5 rounded text-[10px] font-semibold text-slate-700 bg-white/95 border border-slate-200 shadow-2xs pointer-events-none z-30">
             ${landmark.shortName}
           </div>
         </div>
@@ -307,6 +302,10 @@ export const LeafletCampusMap: React.FC<LeafletCampusMapProps> = ({
       });
 
       const marker = L.marker(landmark.coords, { icon: landmarkIcon });
+      marker.bindTooltip(
+        `<div class="text-[11px] font-sans font-medium text-slate-800">${landmark.shortName}</div>`,
+        { direction: 'top', offset: [0, -8] }
+      );
       marker.bindPopup(`
         <div class="p-1 max-w-[240px]">
           <div class="flex items-center gap-1.5 mb-1 text-slate-900 font-semibold text-xs">
@@ -314,9 +313,6 @@ export const LeafletCampusMap: React.FC<LeafletCampusMapProps> = ({
             <span>${landmark.name}</span>
           </div>
           <p class="text-[11px] text-slate-600 mb-2 leading-relaxed">${landmark.description}</p>
-          <div class="text-[10px] font-mono text-slate-400 bg-slate-50 px-1.5 py-0.5 rounded border border-slate-200">
-            GPS: ${landmark.coords[0].toFixed(4)}° N, ${landmark.coords[1].toFixed(4)}° E
-          </div>
         </div>
       `);
 
@@ -373,43 +369,24 @@ export const LeafletCampusMap: React.FC<LeafletCampusMapProps> = ({
         const isSelected = activeReportId === report.id;
 
         const pulseRing = isUrgent
-          ? `<div class="absolute -inset-2 rounded-full bg-red-500/30 animate-ping"></div>`
+          ? `<div class="absolute inset-0 rounded-full bg-red-500/35 animate-ping"></div>`
           : '';
 
-        const markerBadgeIcon = isUrgent 
-          ? '!' 
-          : isYellow 
-          ? '•' 
-          : '✓';
-
         const clusterBadge = group.length > 1 && indexInGroup === 0 ? `
-          <div class="absolute -top-1.5 -right-1.5 z-20 px-1 py-0.2 bg-slate-900 text-white text-[8px] font-bold rounded-full border border-white">
+          <div class="absolute -top-1.5 -right-1.5 z-20 px-1 bg-slate-900 text-white text-[8px] font-bold rounded-full border border-white leading-tight">
             ${group.length}
           </div>
         ` : '';
 
+        const statusDotHex = isUrgent ? '#EF4444' : isYellow ? '#F59E0B' : '#10B981';
+
         const customMarkerHtml = `
-          <div class="relative flex items-center justify-center cursor-pointer group ${isSelected ? 'scale-115 z-30' : ''}" style="width: 32px; height: 32px;">
+          <div class="relative flex items-center justify-center cursor-pointer group ${isSelected ? 'scale-125 z-30' : ''}" style="width: 24px; height: 24px;">
             ${pulseRing}
             ${clusterBadge}
-            <!-- Outer Halo -->
             <div 
-              class="absolute inset-0 rounded-full transition-transform group-hover:scale-110 duration-200"
-              style="background: ${config.glowHex}; border: ${isSelected ? '2.5px solid #001e40' : `1.5px solid ${config.borderHex}`};"
-            ></div>
-            
-            <!-- Inner Core Pin -->
-            <div 
-              class="relative z-10 w-6 h-6 rounded-full flex items-center justify-center text-white font-extrabold text-[11px] shadow-sm"
-              style="background: ${config.hex};"
-            >
-              <span>${markerBadgeIcon}</span>
-            </div>
-
-            <!-- Bottom Point Indicator -->
-            <div 
-              class="absolute -bottom-0.5 z-0 w-1.5 h-1.5 rotate-45"
-              style="background: ${config.hex};"
+              class="relative z-10 w-4 h-4 rounded-full border-2 border-white shadow-sm transition-transform group-hover:scale-115 duration-150"
+              style="background: ${statusDotHex}; ${isSelected ? 'box-shadow: 0 0 0 2px #001e40;' : ''}"
             ></div>
           </div>
         `;
@@ -417,36 +394,75 @@ export const LeafletCampusMap: React.FC<LeafletCampusMapProps> = ({
         const customIcon = L.divIcon({
           html: customMarkerHtml,
           className: `csjmu-complaint-icon csjmu-${sevColor}-icon`,
-          iconSize: [32, 32],
-          iconAnchor: [16, 16],
-          popupAnchor: [0, -16]
+          iconSize: [24, 24],
+          iconAnchor: [12, 12],
+          popupAnchor: [0, -12]
         });
 
         const marker = L.marker(coords, { icon: customIcon });
         markerByReportIdRef.current[report.id] = marker;
 
+        const isStudentView = userRole === 'student';
+
+        marker.bindTooltip(
+          isStudentView
+            ? `<div class="text-[11px] font-sans"><span class="font-semibold text-slate-900">${report.title}</span> &bull; <span class="text-slate-600">${report.location}</span></div>`
+            : `<div class="text-[11px] font-sans"><span class="font-mono font-semibold text-slate-900">${report.ticketNumber || report.id}</span> &bull; <span class="text-slate-700">${report.location}</span></div>`,
+          { direction: 'top', offset: [0, -10] }
+        );
+
+      const lowerSt = (report.status || '').toLowerCase();
+      const isResolvedPin = lowerSt === 'resolved' || lowerSt === 'closed';
+      const isInProgressPin = lowerSt === 'in_progress' || lowerSt === 'dispatched' || lowerSt === 'assigned';
+
       // Severity Banner Label
       const severityBanner = `
         <div class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase ${config.badgeBg} ${config.badgeText} border ${config.badgeBorder} mb-1.5">
           <span class="w-1.5 h-1.5 rounded-full inline-block" style="background-color: ${config.hex}"></span>
-          <span>${config.label}</span>
+          <span>${isStudentView ? (isResolvedPin ? 'Cleaned' : isUrgent ? 'Urgent' : 'In Progress') : config.label}</span>
         </div>
       `;
 
       // Status pill
-      const statusPillColor = (report.status || '').toLowerCase() === 'resolved' 
+      const statusPillColor = isResolvedPin
         ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' 
-        : (report.status || '').toLowerCase() === 'in_progress'
+        : isInProgressPin
         ? 'bg-amber-50 text-amber-800 border border-amber-200'
         : 'bg-rose-50 text-rose-800 border border-rose-200';
+      const statusLabel = isStudentView
+        ? (isResolvedPin ? 'Cleaned' : isInProgressPin ? 'Crew Assigned' : 'Reported')
+        : (report.status || 'open').replace('_', ' ');
+
+      const photosHtml = isResolvedPin && (report.afterImageUrl || report.imageUrl)
+        ? `
+          <div class="grid grid-cols-2 gap-1.5 mb-2">
+            <div class="relative rounded overflow-hidden border border-slate-200 h-20 bg-slate-100">
+              <img src="${resolveMediaUrl(report.beforeImageUrl || report.imageUrl) || '/sample-incidents/overflow_bin.jpg'}" alt="Before" class="w-full h-full object-cover" onerror="this.src='/sample-incidents/overflow_bin.jpg'" />
+              <span class="absolute bottom-1 left-1 bg-black/75 text-white text-[8px] font-semibold px-1 py-0.5 rounded">Before</span>
+            </div>
+            <div class="relative rounded overflow-hidden border border-emerald-200 h-20 bg-emerald-50">
+              <img src="${resolveMediaUrl(report.afterImageUrl) || '/sample-incidents/pavement_debris.jpg'}" alt="After" class="w-full h-full object-cover" onerror="this.src='/sample-incidents/pavement_debris.jpg'" />
+              <span class="absolute bottom-1 left-1 bg-emerald-700 text-white text-[8px] font-semibold px-1 py-0.5 rounded">After</span>
+            </div>
+          </div>
+        `
+        : report.imageUrl ? `
+          <div class="mb-2 rounded overflow-hidden border border-slate-200 h-24 bg-slate-100">
+            <img src="${resolveMediaUrl(report.imageUrl)}" alt="${report.title}" class="w-full h-full object-cover" onerror="this.src='/sample-incidents/overflow_bin.jpg'" />
+          </div>
+        ` : '';
 
       const popupHtml = `
         <div class="p-1 min-w-[240px] max-w-[280px] text-slate-800 font-sans">
           <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5 mb-2">
             ${severityBanner}
-            <span class="text-[10px] font-mono font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
-              ${report.ticketNumber || report.id}
-            </span>
+            ${!isStudentView ? `
+              <span class="text-[10px] font-mono font-bold text-slate-500 bg-slate-100 px-1.5 py-0.5 rounded">
+                ${report.ticketNumber || report.id}
+              </span>
+            ` : `
+              <span class="text-[10px] text-slate-400 font-sans">${report.timeAgo || 'Recent'}</span>
+            `}
           </div>
 
           <h3 class="font-semibold text-xs text-slate-900 leading-snug mb-1">
@@ -454,28 +470,23 @@ export const LeafletCampusMap: React.FC<LeafletCampusMapProps> = ({
           </h3>
 
           <div class="flex items-center gap-1.5 text-xs text-slate-600 mb-2">
-            <span class="text-slate-400 font-medium text-[10px]">LOC:</span>
             <span class="font-medium truncate">${report.location}</span>
           </div>
 
-          ${report.imageUrl ? `
-            <div class="mb-2 rounded overflow-hidden border border-slate-200 h-24 bg-slate-100">
-              <img src="${resolveMediaUrl(report.imageUrl)}" alt="${report.title}" class="w-full h-full object-cover" onerror="this.src='/sample-incidents/overflow_bin.jpg'" />
-            </div>
-          ` : ''}
+          ${photosHtml}
 
           <div class="flex items-center justify-between text-[11px] mb-2.5">
             <span class="px-2 py-0.5 rounded text-[10px] font-medium capitalize ${statusPillColor}">
-              ${(report.status || 'open').replace('_', ' ')}
+              ${statusLabel}
             </span>
-            <span class="text-slate-400 font-mono text-[10px]">${report.timeAgo || 'Recent'}</span>
+            ${!isStudentView ? `<span class="text-slate-400 font-mono text-[10px]">${report.timeAgo || 'Recent'}</span>` : ''}
           </div>
 
           <button 
             data-inspect-report-id="${report.id}"
             class="w-full py-1.5 px-3 rounded-md bg-[#001e40] hover:bg-[#003366] text-white font-medium text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
           >
-            <span>View report details</span>
+            <span>${isStudentView ? 'View status & photos' : 'View report details'}</span>
             <span>&rarr;</span>
           </button>
         </div>
@@ -551,7 +562,7 @@ export const LeafletCampusMap: React.FC<LeafletCampusMapProps> = ({
             title="Filter Medium & In Progress"
           >
             <span className="w-2 h-2 rounded-full bg-amber-500"></span>
-            <span>Yellow (Normal)</span>
+            <span>{userRole === 'student' ? 'Amber (In Progress)' : 'Yellow (Normal)'}</span>
             <span className="font-mono tabular-nums text-[10px] opacity-80">
               {yellowCount}
             </span>
@@ -565,10 +576,10 @@ export const LeafletCampusMap: React.FC<LeafletCampusMapProps> = ({
                 ? 'bg-emerald-600 text-white font-semibold'
                 : 'bg-emerald-50 text-emerald-800 hover:bg-emerald-100 border border-emerald-200'
             }`}
-            title="Filter Low Severity & Resolved"
+            title="Filter Cleaned & Resolved"
           >
             <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span>Green (Resolved)</span>
+            <span>{userRole === 'student' ? 'Green (Cleaned)' : 'Green (Resolved)'}</span>
             <span className="font-mono tabular-nums text-[10px] opacity-80">
               {greenCount}
             </span>

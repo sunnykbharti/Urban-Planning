@@ -21,7 +21,7 @@ import { resolveAuthorityAPI, simulateCVDetectionAPI } from '../api/client';
 export const PipelineVisualizer: React.FC = () => {
   const [activeStage, setActiveStage] = useState<number>(3); // Default to ARE stage highlighting the core engine
   const [selectedSource, setSelectedSource] = useState<SensorSourceType>('DRONE_SWEEP');
-  const [selectedClass, setSelectedClass] = useState<DetectionClass>('overflow');
+  const [selectedClass, setSelectedClass] = useState<DetectionClass>('garbage_overflow');
   const [coordinates, setCoordinates] = useState<{ x: number; y: number }>({ x: 38, y: 38 });
   const [isSimulating, setIsSimulating] = useState<boolean>(false);
   const [cvResult, setCvResult] = useState<any>({
@@ -226,11 +226,9 @@ export const PipelineVisualizer: React.FC = () => {
               onChange={(e) => setSelectedClass(e.target.value as DetectionClass)}
               className="w-full text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg p-2.5 text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
             >
-              <option value="overflow">overflow (Bin Overflow)</option>
-              <option value="blocked_drain">blocked_drain (Drainage)</option>
-              <option value="waterlogging">waterlogging (Waterlogging)</option>
-              <option value="litter_pile">litter_pile (Garbage)</option>
-              <option value="bin_empty">bin_empty (Clean Areas)</option>
+              <option value="garbage_overflow">garbage_overflow (Garbage / Overflow Bin)</option>
+              <option value="drainage_waterlogging">drainage_waterlogging (Drainage / Waterlogging)</option>
+              <option value="bin_empty">bin_empty (Clean)</option>
             </select>
           </div>
 

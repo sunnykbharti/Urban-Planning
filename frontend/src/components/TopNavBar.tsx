@@ -8,7 +8,9 @@ import {
   LogOut,
   Menu,
   BookOpen,
-  AlertTriangle
+  AlertTriangle,
+  Users,
+  Check
 } from 'lucide-react';
 import { ActivityEvent, UserRole, UserProfile } from '../types';
 
@@ -26,6 +28,7 @@ interface TopNavBarProps {
   onToggleMobileMenu?: () => void;
   isAuthenticated?: boolean;
   onNavigateToLanding?: () => void;
+  onSwitchRole?: (role: 'student' | 'bvg_worker' | 'management') => void;
 }
 
 export const TopNavBar: React.FC<TopNavBarProps> = ({
@@ -41,7 +44,8 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
   isMobileMenuOpen,
   onToggleMobileMenu,
   isAuthenticated = true,
-  onNavigateToLanding
+  onNavigateToLanding,
+  onSwitchRole
 }) => {
   const [showNotifications, setShowNotifications] = useState(false);
   const [showAccountMenu, setShowAccountMenu] = useState(false);
@@ -77,7 +81,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
         {/* Top-level nav links – desktop only */}
         <nav className="hidden lg:flex items-center gap-1 ml-4">
           <span className="px-3 py-1.5 text-sm font-medium text-white bg-gray-800 rounded-md cursor-default">
-            {userRole === 'developer' ? 'Developer Hub' : userRole === 'student' ? 'Dashboard' : userRole === 'bvg_worker' || userRole === 'operator' ? 'Field ops' : userRole === 'management' ? 'Management' : 'Admin'}
+            {userRole === 'developer' ? 'Developer Hub' : userRole === 'student' ? 'Student Portal' : userRole === 'bvg_worker' || userRole === 'operator' ? 'BVG Beat Ops' : userRole === 'management' ? 'Estate Admin' : 'Registrar Admin'}
           </span>
         </nav>
       </div>
@@ -186,6 +190,36 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({
                   <p className="text-xs text-gray-500 mt-0.5">{currentProfile?.roleTitle || 'User'}</p>
                   <p className="text-xs text-gray-400 mt-0.5">{currentProfile?.email}</p>
                 </div>
+
+                {/* Switch Role Section (Evaluator Journey Toggle — Developer intentionally excluded) */}
+                {onSwitchRole && userRole !== 'developer' && (
+                  <div className="px-3 py-2.5 border-b border-gray-100 space-y-1.5">
+                    <div className="px-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-gray-400">
+                      <Users className="w-3 h-3" />
+                      <span>Switch User</span>
+                    </div>
+                    {[
+                      { role: 'student' as const, label: 'Sunny Bharti (Student)', active: userRole === 'student' },
+                      { role: 'bvg_worker' as const, label: 'Ramesh Kumar (BVG Beat Lead)', active: userRole === 'bvg_worker' || userRole === 'operator' },
+                      { role: 'management' as const, label: 'Estate Engineer (Admin)', active: userRole === 'management' }
+                    ].map((opt) => (
+                      <button
+                        key={opt.role}
+                        type="button"
+                        onClick={() => {
+                          setShowAccountMenu(false);
+                          onSwitchRole(opt.role);
+                        }}
+                        className={`w-full text-left px-2.5 py-1.5 rounded-md text-xs flex items-center justify-between transition-colors cursor-pointer ${
+                          opt.active ? 'bg-zinc-900 text-white font-semibold' : 'text-gray-700 hover:bg-gray-100'
+                        }`}
+                      >
+                        <span className="truncate">{opt.label}</span>
+                        {opt.active && <Check className="w-3.5 h-3.5 shrink-0" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
 
                 {/* Actions */}
                 <div className="py-1">
