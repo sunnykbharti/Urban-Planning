@@ -124,8 +124,8 @@ export const ManagementDashboard: React.FC<ManagementDashboardProps> = ({
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* 1. Header & Navigation */}
-      <div className="bg-[#001e40] rounded-2xl p-6 text-white shadow-xl relative overflow-hidden border border-slate-700">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
+      <div className="bg-[#001e40] rounded-2xl p-4 sm:p-6 text-white shadow-xl relative overflow-hidden border border-slate-700">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6 relative z-10">
           <div className="space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[10px] font-black uppercase tracking-wider bg-white/20 backdrop-blur-md text-blue-200 border border-white/10">

@@ -188,7 +188,7 @@ export const StaffOperationsView: React.FC<StaffOperationsViewProps> = ({
         </div>
 
         {/* View Toggle Buttons */}
-        <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-[6px] text-xs">
+        <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-0.5 rounded-[6px] text-xs w-full sm:w-auto">
           <button
             onClick={() => setActiveTab('queue')}
             className={`px-3 py-1 rounded-[6px] font-medium transition-colors ${
@@ -221,9 +221,9 @@ export const StaffOperationsView: React.FC<StaffOperationsViewProps> = ({
         <div className="bg-white border border-slate-200 rounded-[6px] overflow-hidden">
           {/* Queue Filters */}
           <div className="p-3 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50">
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-slate-600">Filter status:</span>
-              <div className="flex items-center gap-1 text-[11px]">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs text-slate-600 shrink-0">Filter status:</span>
+              <div className="flex flex-wrap items-center gap-1 text-[11px]">
                 {(['all', 'pending', 'in_progress', 'resolved'] as const).map(s => (
                   <button
                     key={s}
@@ -250,8 +250,79 @@ export const StaffOperationsView: React.FC<StaffOperationsViewProps> = ({
             </div>
           </div>
 
-          {/* Internal Tool Operations Table */}
-          <div className="overflow-x-auto">
+          {/* Mobile Work Orders Card View (< md) */}
+          <div className="md:hidden divide-y divide-slate-100">
+            {queueReports.map((report) => {
+              const isCctv = report.source?.type === 'CCTV_FIXED' || report.reportedBy?.role?.includes('cctv');
+              const s = (report.severity || '').toLowerCase();
+              const sevColor = s === 'critical' ? 'text-rose-700 bg-rose-50 border-rose-200' : s === 'urgent' || s === 'high' ? 'text-amber-800 bg-amber-50 border-amber-200' : 'text-slate-700 bg-slate-100 border-slate-200';
+              const sevLabel = s === 'critical' ? 'Critical' : s === 'urgent' || s === 'high' ? 'High' : 'Normal';
+              const rawCrew = typeof report.assignedTeam === 'object' ? report.assignedTeam?.name || report.assignedTeam?.teamName : report.assignedTeam;
+              const crewName = !rawCrew ? null : rawCrew.toLowerCase().includes('ramesh') || rawCrew.toLowerCase().includes('beat 01') ? "Ramesh's crew" : rawCrew.toLowerCase().includes('sanitation') || rawCrew.toLowerCase().includes('beat 02') ? "Hostel maintenance" : rawCrew.toLowerCase().includes('workshop') || rawCrew.toLowerCase().includes('electrical') ? "Electrical unit" : rawCrew;
+              const normStatus = normalizeWorkOrderStatus(report.status);
+
+              return (
+                <div
+                  key={report.id}
+                  onClick={() => onSelectReport(report)}
+                  className="p-3 space-y-2 hover:bg-slate-50 cursor-pointer transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="font-mono text-[11px] font-semibold text-slate-700 truncate">
+                        {report.ticketNumber || report.id}
+                      </span>
+                      <span className={`inline-flex items-center px-1.5 py-0.5 rounded-[4px] text-[10px] font-medium border shrink-0 ${sevColor}`}>
+                        {sevLabel}
+                      </span>
+                    </div>
+                    {normStatus === 'resolved' ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                        Resolved
+                      </span>
+                    ) : normStatus === 'in_progress' ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                        In Progress
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-zinc-100 text-zinc-700 border border-zinc-200 shrink-0">
+                        <span className="w-1.5 h-1.5 rounded-full bg-zinc-500" />
+                        Pending
+                      </span>
+                    )}
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold text-slate-900 line-clamp-1">{report.title}</p>
+                    <p className="text-[11px] text-slate-500 truncate">{report.location}</p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1 text-[11px]">
+                    <div className="flex items-center gap-2 text-slate-500 min-w-0">
+                      <span className="truncate">{crewName || 'Unassigned'}</span>
+                      <span>&bull;</span>
+                      <span className="shrink-0">{isCctv ? (report.source?.sensorId || 'Cam 04') : 'Student'}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSelectReport(report);
+                      }}
+                      className="px-2.5 py-1 rounded text-[11px] font-semibold bg-slate-100 hover:bg-slate-200 text-slate-900 shrink-0 cursor-pointer"
+                    >
+                      {crewName ? 'Inspect \u2192' : 'Assign'}
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Desktop & Tablet Internal Tool Operations Table */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-slate-600 font-medium text-xs">

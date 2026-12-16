@@ -325,7 +325,7 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
   const storedFileName = photoUrl ? photoFileNames[photoUrl] : '';
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-5 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
+    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-2 sm:p-5 bg-slate-900/60 backdrop-blur-xs animate-in fade-in duration-200">
       {/* Clickable Backdrop */}
       <div 
         aria-hidden="true" 
@@ -334,9 +334,9 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
       />
 
       {/* Centered Modal Pop-Up Window */}
-      <div className="relative z-10 w-full max-w-4xl max-h-[92vh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
+      <div className="relative z-10 w-full max-w-4xl max-h-[94dvh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-in zoom-in-95 duration-200">
         {/* Header */}
-        <header className="px-5 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-white shrink-0">
+        <header className="px-4 sm:px-6 py-3.5 sm:py-4 border-b border-slate-200 flex items-center justify-between gap-2 bg-white shrink-0">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-slate-900">
               Report Civic / Maintenance Issue
@@ -358,7 +358,7 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
         <form 
           id="report-issue-form" 
           onSubmit={handleSubmit} 
-          className="flex-1 overflow-y-auto custom-scrollbar p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-5"
+          className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5"
         >
           {/* Left Column: Visual Evidence & Multi-Photo Canvas (7 cols) */}
           <div className="lg:col-span-7 space-y-4">
@@ -715,7 +715,7 @@ export const ReportIssueDrawer: React.FC<ReportIssueDrawerProps> = ({
             </div>
 
             {/* Footer Buttons */}
-            <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-2">
+            <div className="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2">
               <button
                 type="button"
                 onClick={handleClearCanvas}

@@ -98,19 +98,19 @@ export const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-2xs">
+    <div className="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-2 sm:p-4 bg-slate-900/60 backdrop-blur-2xs">
       <div 
-        className="relative bg-white rounded-lg max-w-2xl w-full border border-slate-200 shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[92vh]"
+        className="relative bg-white rounded-xl sm:rounded-lg max-w-2xl w-full border border-slate-200 shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[94dvh]"
       >
         {/* Header */}
-        <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-          <div className="flex items-center gap-2.5 min-w-0">
+        <div className="px-4 sm:px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50 shrink-0">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
             {!isStudent && (
-              <span className="text-xs font-mono font-bold bg-slate-900 text-white px-2 py-0.5 rounded">
+              <span className="text-xs font-mono font-bold bg-slate-900 text-white px-2 py-0.5 rounded shrink-0">
                 {report.ticketNumber || report.id}
               </span>
             )}
-            <h2 className="text-sm font-bold text-slate-900 truncate max-w-md">
+            <h2 className="text-sm font-bold text-slate-900 truncate">
               {report.title}
             </h2>
           </div>
@@ -124,7 +124,7 @@ export const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4 text-xs">
+        <div className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-5 space-y-4 text-xs">
           
           {/* Top Status & Provenance Strip */}
           <div className="flex flex-wrap items-center justify-between gap-2 p-3 bg-slate-50 rounded border border-slate-200">
@@ -168,7 +168,11 @@ export const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
                 {isCctv ? <Video className="w-4 h-4 text-slate-600" /> : <User className="w-4 h-4 text-slate-600" />}
                 <span>
                   {isStudent
-                    ? (isCctv ? 'Detected via Automated Campus Camera' : `Reported by ${report.reportedBy?.name || 'Campus Member'}`)
+                    ? (isCctv
+                        ? 'Detected via Automated Campus Camera'
+                        : localStorage.getItem('csjmu_anonymous_attribution') === 'true'
+                        ? 'Reported by Anonymous Campus Member'
+                        : `Reported by ${report.reportedBy?.name || 'Campus Member'}`)
                     : `Provenance: ${isCctv ? `CCTV Camera (${report.source?.sensorId || 'Cam 04 - Library Quad'})` : `Citizen Report by ${report.reportedBy?.name || 'Campus Member'}`}`}
                 </span>
               </span>
@@ -334,7 +338,7 @@ export const ReportDetailsModal: React.FC<ReportDetailsModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div className="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between">
+        <div className="px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <button
             type="button"
             onClick={() => {

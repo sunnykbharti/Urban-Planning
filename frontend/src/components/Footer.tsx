@@ -26,10 +26,10 @@ export const Footer: React.FC<FooterProps> = ({
   return (
     <footer className="w-full bg-black text-white font-sans antialiased mt-auto">
       {/* Main Top Section */}
-      <div className="max-w-7xl mx-auto px-6 lg:px-12 pt-16 pb-12">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-12 pt-10 sm:pt-16 pb-8 sm:pb-12">
         
         {/* Brand Header */}
-        <div className="mb-12">
+        <div className="mb-8 sm:mb-12">
           <button
             onClick={onNavigateToLanding}
             className="text-2xl lg:text-3xl font-bold tracking-tight text-white hover:text-gray-300 transition-colors cursor-pointer"
@@ -196,7 +196,7 @@ export const Footer: React.FC<FooterProps> = ({
           </div>
 
           {/* Location & Language Buttons (Uber Style Pills) */}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
             <button
               type="button"
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-gray-900 hover:bg-gray-800 text-sm font-medium text-white transition-colors"

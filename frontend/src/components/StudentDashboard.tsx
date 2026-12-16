@@ -153,6 +153,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
   const [filterScope, setFilterScope] = useState<'all' | 'active' | 'resolved'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
+  const [mobileLayoutView, setMobileLayoutView] = useState<'split' | 'feed' | 'map'>('split');
   const [upvotedIds, setUpvotedIds] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('csjmu_still_there_votes');
@@ -303,13 +304,44 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         </div>
       </section>
 
+      {/* Mobile/Tablet View Switcher */}
+      <div className="flex lg:hidden items-center justify-between gap-2 bg-white border border-slate-200 rounded-md p-1.5 text-xs">
+        <span className="text-[11px] font-medium text-slate-500 pl-1.5">View mode</span>
+        <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded">
+          {([
+            { id: 'split', label: 'List & Map' },
+            { id: 'feed', label: 'List only' },
+            { id: 'map', label: 'Map only' }
+          ] as const).map((v) => (
+            <button
+              key={v.id}
+              type="button"
+              onClick={() => setMobileLayoutView(v.id)}
+              className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors cursor-pointer ${
+                mobileLayoutView === v.id
+                  ? 'bg-white text-slate-900 font-semibold shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {v.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* 2. MAIN SPLIT VIEW (Citizen Feed/My Reports on Left, Synced Map on Right) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
         
         {/* LEFT COLUMN: Citizen-Friendly Incident Feed (6 cols on desktop) */}
         <section 
           aria-label={mode === 'my_reports' ? 'My submitted reports' : 'Campus feed'}
-          className="lg:col-span-6 bg-white border border-slate-200 rounded-md p-3 flex flex-col h-auto lg:h-[660px]"
+          className={`lg:col-span-6 bg-white border border-slate-200 rounded-md p-3 flex-col ${
+            mobileLayoutView === 'map'
+              ? 'hidden lg:flex lg:h-[660px]'
+              : mobileLayoutView === 'feed'
+              ? 'flex h-auto lg:h-[660px]'
+              : 'flex max-h-[430px] sm:max-h-[480px] lg:max-h-none lg:h-[660px]'
+          }`}
         >
           {/* Feed Header & Simple Scope Filter */}
           <div className="pb-2.5 border-b border-slate-200 space-y-2 shrink-0">
@@ -432,51 +464,52 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
                         </div>
                       </div>
 
-                      {/* Column 2: Plain-English Citizen Status Badge */}
-                      <div className="min-w-0">
-                        {isCleaned ? (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
-                            <span>Cleaned</span>
-                          </span>
-                        ) : isCrewAssigned ? (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
-                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                            <span>Crew Assigned</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
-                            <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
-                            <span>Reported</span>
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Column 3: Interactive "Upvote / Still There" Toggle */}
-                      <div className="sm:text-right">
-                        {isCleaned ? (
-                          <span className="text-[10px] text-emerald-700 font-medium inline-flex items-center gap-1">
-                            <CheckCircle2 className="w-3 h-3" />
-                            <span>Verified</span>
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={(e) => toggleStillThere(e, report.id)}
-                            title={isUpvoted ? 'Confirmed still there' : 'Confirm this hazard is still there'}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
-                              isUpvoted
-                                ? 'bg-black text-white border-black'
-                                : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400 hover:text-black'
-                            }`}
-                          >
-                            <ThumbsUp className="w-3 h-3 shrink-0" />
-                            <span>Still There</span>
-                            <span className={`font-mono text-[10px] tabular-nums ml-0.5 ${isUpvoted ? 'text-zinc-300' : 'text-slate-400'}`}>
-                              {voteCount}
+                      {/* Column 2 & 3: Plain-English Status Badge + "Upvote / Still There" Toggle */}
+                      <div className="flex items-center justify-between gap-2 sm:contents pt-1 sm:pt-0">
+                        <div className="min-w-0">
+                          {isCleaned ? (
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+                              <span>Cleaned</span>
                             </span>
-                          </button>
-                        )}
+                          ) : isCrewAssigned ? (
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                              <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                              <span>Crew Assigned</span>
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-rose-50 text-rose-700 border border-rose-200 whitespace-nowrap">
+                              <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
+                              <span>Reported</span>
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="sm:text-right shrink-0">
+                          {isCleaned ? (
+                            <span className="text-[10px] text-emerald-700 font-medium inline-flex items-center gap-1">
+                              <CheckCircle2 className="w-3 h-3" />
+                              <span>Verified</span>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={(e) => toggleStillThere(e, report.id)}
+                              title={isUpvoted ? 'Confirmed still there' : 'Confirm this hazard is still there'}
+                              className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer ${
+                                isUpvoted
+                                  ? 'bg-black text-white border-black'
+                                  : 'bg-white text-slate-600 border-slate-200 hover:border-slate-400 hover:text-black'
+                              }`}
+                            >
+                              <ThumbsUp className="w-3 h-3 shrink-0" />
+                              <span>Still There</span>
+                              <span className={`font-mono text-[10px] tabular-nums ml-0.5 ${isUpvoted ? 'text-zinc-300' : 'text-slate-400'}`}>
+                                {voteCount}
+                              </span>
+                            </button>
+                          )}
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -489,7 +522,9 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
         {/* RIGHT COLUMN: Synced Campus Map (6 cols on desktop) */}
         <section 
           aria-label="Campus Incident Map"
-          className="lg:col-span-6 bg-white border border-slate-200 rounded-md p-2 sm:p-2.5"
+          className={`lg:col-span-6 bg-white border border-slate-200 rounded-md p-2 sm:p-2.5 ${
+            mobileLayoutView === 'feed' ? 'hidden lg:block' : 'block'
+          }`}
         >
           <LeafletCampusMap
             reports={filteredReports}
@@ -502,7 +537,7 @@ export const StudentDashboard: React.FC<StudentDashboardProps> = ({
             onOpenReportDrawerWithLocation={onOpenReportDrawerWithLocation}
             userRole="student"
             compact={false}
-            height="620px"
+            heightClass="h-[340px] sm:h-[460px] lg:h-[620px]"
             title="Campus map"
             subtitle="Tap any status pin to view before & after photos"
           />

@@ -69,16 +69,16 @@ export const CampusMap: React.FC<CampusMapProps> = ({
         onOpenReportDrawerWithLocation={onOpenReportDrawerWithLocation}
         userRole={userRole}
         compact={false}
-        height="640px"
+        heightClass="h-[340px] sm:h-[480px] lg:h-[640px]"
         title="Campus map"
         subtitle="Open incidents and cameras"
       />
 
       {/* Campus Blocks Quick Summary Strip */}
-      <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-xs">
-        <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+      <div className="bg-white rounded-xl border border-slate-200 p-3.5 sm:p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-100">
           <div className="flex items-center gap-2">
-            <Building className="w-4 h-4 text-blue-700" />
+            <Building className="w-4 h-4 text-blue-700 shrink-0" />
             <h3 className="text-sm font-bold text-slate-800">
               CSJMU Key Faculty Blocks &amp; Condition Overview
             </h3>
@@ -88,7 +88,7 @@ export const CampusMap: React.FC<CampusMapProps> = ({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 items-stretch">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 items-stretch">
           {blocks.slice(0, 10).map(block => {
             const isRequiresAttention = block.condition === 'Requires Attention' || block.urgentCount > 0;
             const isFair = !isRequiresAttention && block.condition === 'Fair';

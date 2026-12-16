@@ -136,10 +136,10 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="relative w-full max-w-lg bg-white rounded-2xl border border-zinc-200 shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-2.5 sm:p-4 bg-black/75 backdrop-blur-xs animate-in fade-in duration-150">
+      <div className="relative w-full max-w-lg max-h-[94dvh] flex flex-col bg-white rounded-2xl border border-zinc-200 shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="px-4 py-3 bg-black text-white flex items-center justify-between">
+        <div className="px-4 py-3 bg-black text-white flex items-center justify-between shrink-0">
           <div className="flex items-center gap-2 text-sm font-semibold">
             <Camera className="w-4 h-4 text-emerald-400" />
             <span>{title}</span>
@@ -158,7 +158,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
         </div>
 
         {/* Live Viewfinder / Fallback */}
-        <div className="p-4 space-y-4">
+        <div className="p-3.5 sm:p-4 space-y-4 overflow-y-auto">
           <div className="relative aspect-video rounded-xl overflow-hidden bg-zinc-950 border border-zinc-200 flex items-center justify-center">
             {!cameraError ? (
               <>
@@ -201,7 +201,7 @@ export const CameraCaptureModal: React.FC<CameraCaptureModalProps> = ({
           </div>
 
           {/* Controls */}
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => setFacingMode((prev) => (prev === 'environment' ? 'user' : 'environment'))}

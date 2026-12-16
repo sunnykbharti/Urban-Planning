@@ -108,7 +108,7 @@ export const PlanningBoardView: React.FC = () => {
                 if (id) moveProject(id, stage);
                 setDraggedProjectId(null);
               }}
-              className="bg-slate-50/70 rounded-[6px] border border-slate-200 p-3 flex flex-col min-h-[500px]"
+              className="bg-slate-50/70 rounded-[6px] border border-slate-200 p-3 flex flex-col min-h-[180px] md:min-h-[320px] xl:min-h-[500px]"
             >
               {/* Column Header */}
               <div className="flex items-center justify-between pb-2 mb-2.5 border-b border-slate-200">

@@ -13,7 +13,9 @@ import {
   LayoutGrid,
   Upload,
   CheckCircle2,
-  Radar
+  Radar,
+  Menu,
+  X
 } from 'lucide-react';
 import { Footer } from './Footer';
 import { UserProfile } from '../types';
@@ -96,6 +98,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   currentProfile
 }) => {
   const [activeNav, setActiveNav] = useState<NavSectionId>('overview');
+  const [showMobileNav, setShowMobileNav] = useState(false);
   const [showSwitchMenu, setShowSwitchMenu] = useState(false);
   const [dispatchMode, setDispatchMode] = useState<'now' | 'later'>('now');
   const [locationInput, setLocationInput] = useState('UIET Block 1 • Pedestrian Quad');
@@ -152,18 +155,28 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
   const activeZoneShort = locationInput.split('•')[0].trim() || 'UIET Block 1';
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-black font-sans selection:bg-gray-100 selection:text-black">
+    <div className="min-h-[100dvh] flex flex-col bg-white text-black font-sans selection:bg-gray-100 selection:text-black">
       {/* 1. UBER-STYLE BLACK TOP NAVBAR */}
       <header className="w-full bg-black text-white h-16 sticky top-0 z-40 border-b border-zinc-800/80">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 h-full flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-full flex items-center justify-between gap-2">
           {/* Left: Brand & Nav Links */}
-          <div className="flex items-center gap-8 h-full">
+          <div className="flex items-center gap-2.5 sm:gap-8 h-full min-w-0">
+            <button
+              type="button"
+              onClick={() => setShowMobileNav((prev) => !prev)}
+              aria-label={showMobileNav ? 'Close navigation menu' : 'Open navigation menu'}
+              className="p-1.5 rounded-md text-zinc-300 hover:text-white hover:bg-zinc-900 lg:hidden cursor-pointer shrink-0"
+            >
+              {showMobileNav ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+
             <button
               onClick={() => {
                 setActiveNav('overview');
+                setShowMobileNav(false);
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="text-2xl font-bold tracking-tight text-white hover:text-gray-200 transition-colors cursor-pointer"
+              className="text-xl sm:text-2xl font-bold tracking-tight text-white hover:text-gray-200 transition-colors cursor-pointer shrink-0"
             >
               Campusr
             </button>
@@ -209,25 +222,25 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
               <>
                 <button
                   onClick={onNavigateToLogin}
-                  className="text-sm font-medium text-white hover:text-gray-300 px-3 py-1.5 transition-colors cursor-pointer"
+                  className="text-xs sm:text-sm font-medium text-white hover:text-gray-300 px-2 sm:px-3 py-1.5 transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Log in
                 </button>
                 <button
                   onClick={onNavigateToLogin}
-                  className="px-4 py-2 text-sm font-semibold text-black bg-white hover:bg-gray-200 rounded-full transition-colors cursor-pointer"
+                  className="px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-black bg-white hover:bg-gray-200 rounded-full transition-colors cursor-pointer whitespace-nowrap"
                 >
                   Sign in
                 </button>
               </>
             ) : (
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
                 {onSwitchRole && currentProfile?.role !== 'developer' ? (
                   <div className="relative">
                     <button
                       type="button"
                       onClick={() => setShowSwitchMenu((prev) => !prev)}
-                      className="inline-flex items-center gap-1 text-xs text-gray-300 hover:text-white px-2.5 py-1.5 rounded-md hover:bg-zinc-900 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[11px] sm:text-xs text-gray-300 hover:text-white px-2 sm:px-2.5 py-1.5 rounded-md hover:bg-zinc-900 transition-colors cursor-pointer whitespace-nowrap"
                       title="Switch active portal view"
                     >
                       <span>Switch User</span>
@@ -237,7 +250,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                     {showSwitchMenu && (
                       <>
                         <div className="fixed inset-0 z-30" onClick={() => setShowSwitchMenu(false)} />
-                        <div className="absolute right-0 mt-2 w-64 bg-white border border-zinc-200 rounded-xl shadow-lg z-40 p-2 text-left text-xs text-zinc-800 space-y-1">
+                        <div className="fixed left-3 right-3 top-[4.25rem] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-64 bg-white border border-zinc-200 rounded-xl shadow-lg z-40 p-2 text-left text-xs text-zinc-800 space-y-1">
                           <div className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
                             Switch Portal Role
                           </div>
@@ -291,7 +304,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                 )}
                 <button
                   onClick={onNavigateToApp}
-                  className="px-4 py-2 text-sm font-semibold text-black bg-white hover:bg-gray-200 rounded-full transition-colors cursor-pointer flex items-center gap-1.5"
+                  className="px-3 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold text-black bg-white hover:bg-gray-200 rounded-full transition-colors cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <span>Go to App</span>
                   {currentProfile?.name && (
@@ -304,11 +317,45 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
             )}
           </div>
         </div>
+        {/* Mobile & Tablet Slide-down Section Nav */}
+        {showMobileNav && (
+          <div className="lg:hidden bg-zinc-950 border-t border-zinc-800 px-4 py-3 space-y-1">
+            <div className="flex items-center justify-between pb-2 mb-1 border-b border-zinc-800 text-[11px] text-zinc-400">
+              <span>CSJMU Kanpur Precinct</span>
+              <a href="mailto:support@campusr.io" className="text-zinc-300 hover:text-white">
+                Help
+              </a>
+            </div>
+            <nav aria-label="Mobile sections" className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+              {NAV_ITEMS.map((item) => {
+                const isActive = activeNav === item.id;
+                return (
+                  <a
+                    key={item.id}
+                    href={item.href}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setShowMobileNav(false);
+                      handleNavClick(item);
+                    }}
+                    className={`px-3 py-2 rounded-lg text-xs font-medium text-center transition-colors ${
+                      isActive
+                        ? 'bg-white text-black font-semibold'
+                        : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
+                    }`}
+                  >
+                    {item.label}
+                  </a>
+                );
+              })}
+            </nav>
+          </div>
+        )}
       </header>
 
       <main className="flex-1">
         {/* 2. HERO SECTION */}
-        <section id="overview" className="py-16 lg:py-20 bg-white">
+        <section id="overview" className="py-10 sm:py-16 lg:py-20 bg-white">
           <div className="max-w-7xl mx-auto px-4 sm:px-8">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
               {/* Left: Dispatch Request Box */}
@@ -627,9 +674,9 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </div>
 
         {/* 4. EXPLORE GRID */}
-        <section id="explore" className="py-16 lg:py-20 border-b border-gray-100 bg-white">
+        <section id="explore" className="py-12 sm:py-16 lg:py-20 border-b border-gray-100 bg-white">
           <div id="how-it-works" className="max-w-7xl mx-auto px-4 sm:px-8">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-black mb-10">
+            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-black mb-7 sm:mb-10">
               Explore what you can do with Campusr
             </h2>
 
@@ -666,17 +713,17 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </section>
 
         {/* 5. SCHEDULE CAMPUS OPERATIONS SECTION */}
-        <section id="plan" className="py-16 lg:py-20 border-b border-gray-100 bg-white">
+        <section id="plan" className="py-12 sm:py-16 lg:py-20 border-b border-gray-100 bg-white">
           <div className="max-w-7xl mx-auto px-4 sm:px-8">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-black mb-10">
+            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-black mb-7 sm:mb-10">
               Schedule campus operations
             </h2>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 items-center">
               {/* Left: Crisp Neutral Surface Card */}
-              <div className="lg:col-span-7 bg-[#F8FAFC] border border-[#E4E4E7] rounded-2xl p-8 sm:p-10 flex flex-col justify-between min-h-[360px]">
+              <div className="lg:col-span-7 bg-[#F8FAFC] border border-[#E4E4E7] rounded-2xl p-5 sm:p-8 lg:p-10 flex flex-col justify-between min-h-0 sm:min-h-[360px]">
                 <div>
-                  <h3 className="text-2xl sm:text-3xl font-bold text-black mb-3">
+                  <h3 className="text-xl sm:text-3xl font-bold text-black mb-3">
                     Set recurring cleaning sweeps &amp; beat schedules
                   </h3>
                   <p className="text-sm text-zinc-600 max-w-md leading-relaxed">
@@ -684,8 +731,8 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                   </p>
                 </div>
 
-                <div className="mt-8 space-y-4 max-w-md">
-                  <div className="grid grid-cols-2 gap-3 text-xs">
+                <div className="mt-6 sm:mt-8 space-y-4 max-w-md">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <label className="bg-white rounded-lg p-3 border border-zinc-200 hover:border-zinc-400 focus-within:border-black transition cursor-pointer">
                       <span className="text-zinc-500 block text-[10px] uppercase tracking-wider font-medium">Date</span>
                       <select
@@ -775,16 +822,16 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </section>
 
         {/* 6. THREE-COLUMN CIVIC TOOLS WITH REALISTIC MICRO-PREVIEWS */}
-        <section id="features" className="py-16 lg:py-20 border-b border-gray-100 bg-white">
+        <section id="features" className="py-12 sm:py-16 lg:py-20 border-b border-gray-100 bg-white">
           <div className="max-w-7xl mx-auto px-4 sm:px-8">
-            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-black mb-10">
+            <h2 className="text-2xl sm:text-4xl font-bold tracking-tight text-black mb-7 sm:mb-10">
               Civic tools built for campus scale
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 sm:gap-8">
               {/* Card 1: Mini Work-Order Assignment Row */}
               <div className="flex flex-col space-y-4">
-                <div className="rounded-2xl bg-[#F8FAFC] border border-zinc-200 p-4 h-48 flex flex-col justify-between">
+                <div className="rounded-2xl bg-[#F8FAFC] border border-zinc-200 p-4 min-h-[12rem] sm:h-48 flex flex-col justify-between gap-2">
                   <div className="flex items-center justify-between text-[11px] font-medium text-zinc-500">
                     <span className="font-mono text-zinc-700 font-semibold">WO-1041</span>
                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
@@ -837,7 +884,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
               {/* Card 2: Stylized CCTV Sector Status Grid for 18 Nodes */}
               <div className="flex flex-col space-y-4">
-                <div className="rounded-2xl bg-[#F8FAFC] border border-zinc-200 p-4 h-48 flex flex-col justify-between">
+                <div className="rounded-2xl bg-[#F8FAFC] border border-zinc-200 p-4 min-h-[12rem] sm:h-48 flex flex-col justify-between gap-2">
                   <div className="flex items-center justify-between text-[11px] font-medium text-zinc-600">
                     <span className="inline-flex items-center gap-1.5 font-semibold text-black">
                       <Radar className="w-3.5 h-3.5 text-zinc-700" />
@@ -848,7 +895,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-6 gap-1.5">
+                  <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                     {CCTV_NODES.map((node) => (
                       <div
                         key={node.id}
@@ -894,7 +941,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
 
               {/* Card 3: WasteML Detection Confidence Pill Preview */}
               <div className="flex flex-col space-y-4">
-                <div className="rounded-2xl bg-[#F8FAFC] border border-zinc-200 p-4 h-48 flex flex-col justify-between">
+                <div className="rounded-2xl bg-[#F8FAFC] border border-zinc-200 p-4 min-h-[12rem] sm:h-48 flex flex-col justify-between gap-2">
                   <div className="flex items-center justify-between text-[11px] font-medium text-zinc-600">
                     <span className="inline-flex items-center gap-1.5 font-semibold text-black">
                       <Activity className="w-3.5 h-3.5 text-zinc-700" />
@@ -960,7 +1007,7 @@ export const LandingPageView: React.FC<LandingPageViewProps> = ({
         </section>
 
         {/* 7. TERMS & LEGAL SECTION */}
-        <section id="terms" className="py-16 lg:py-20 bg-gray-50 border-b border-gray-200">
+        <section id="terms" className="py-12 sm:py-16 lg:py-20 bg-gray-50 border-b border-gray-200">
           <div className="max-w-4xl mx-auto px-4 sm:px-8">
             <div className="mb-8">
               <h2 className="text-2xl font-bold text-black">Institutional Governance &amp; Terms</h2>

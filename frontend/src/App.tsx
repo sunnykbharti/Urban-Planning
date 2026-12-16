@@ -719,7 +719,7 @@ export default function App() {
   if (!isAuthenticated || appView === 'login') {
     return (
       <ErrorBoundary fallbackTitle="Sign In Screen Error">
-        <div className="min-h-screen flex flex-col bg-white">
+        <div className="min-h-[100dvh] flex flex-col bg-white">
           <main className="flex-1 flex flex-col">
             <LoginPageView
               onLoginSuccess={(role, profile) => {
@@ -737,7 +737,7 @@ export default function App() {
   }
 
   return (
-    <div className="h-screen overflow-hidden bg-white text-gray-900 flex flex-col font-sans">
+    <div className="h-[100dvh] overflow-hidden bg-white text-gray-900 flex flex-col font-sans">
       {/* Top Navigation Bar */}
       <TopNavBar
         searchQuery={searchQuery}
@@ -784,8 +784,8 @@ export default function App() {
         />
 
         {/* Independently Scrollable Workspace Canvas (Marketing footer isolated out of /app) */}
-        <div className="flex-1 ml-0 md:ml-[240px] flex flex-col h-full overflow-hidden transition-all">
-          <main className="flex-1 overflow-y-auto p-4 md:p-6 pb-20 md:pb-8 max-w-[1600px] w-full custom-scrollbar">
+        <div className="flex-1 min-w-0 ml-0 lg:ml-[240px] flex flex-col h-full overflow-hidden transition-all">
+          <main className="flex-1 overflow-y-auto p-3 sm:p-4 md:p-6 pb-20 md:pb-8 max-w-[1600px] w-full mx-auto custom-scrollbar">
           {/* Status Indicator & Optional Dev Controls */}
           {(() => {
             const isDev = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('dev') === '1';

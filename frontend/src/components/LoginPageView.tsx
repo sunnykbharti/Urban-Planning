@@ -202,10 +202,10 @@ export const LoginPageView: React.FC<LoginPageViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] text-gray-900 flex flex-col font-sans antialiased">
+    <div className="min-h-[100dvh] bg-[#FAFAFA] text-gray-900 flex flex-col font-sans antialiased">
       
       {/* Top Bar – Minimalist black */}
-      <header className="w-full bg-black h-16 flex items-center px-6 sm:px-10 justify-between border-b border-zinc-900 relative z-30">
+      <header className="w-full bg-black h-16 flex items-center px-4 sm:px-10 justify-between border-b border-zinc-900 relative z-30">
         <button
           onClick={onBackToLanding}
           className="inline-flex items-center gap-2 text-sm font-medium text-gray-300 hover:text-white transition-colors cursor-pointer"
@@ -238,7 +238,7 @@ export const LoginPageView: React.FC<LoginPageViewProps> = ({
                 className="fixed inset-0 z-30"
                 onClick={() => setShowHelpPopover(false)}
               />
-              <div className="absolute right-0 mt-2.5 w-80 bg-white border border-zinc-200 rounded-xl shadow-lg z-40 p-4 text-left text-xs text-zinc-700 space-y-3.5 animate-in fade-in duration-150">
+              <div className="fixed left-3 right-3 top-[4.25rem] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2.5 sm:w-80 bg-white border border-zinc-200 rounded-xl shadow-lg z-40 p-4 text-left text-xs text-zinc-700 space-y-3.5 animate-in fade-in duration-150">
                 <div className="flex items-center justify-between pb-2.5 border-b border-zinc-100">
                   <span className="font-bold text-zinc-900 text-xs">CSJMU IT &amp; Estate Support</span>
                   <button
@@ -310,7 +310,7 @@ export const LoginPageView: React.FC<LoginPageViewProps> = ({
         <div className="max-w-[420px] w-full">
           
           {/* Card Container */}
-          <div className="bg-white border border-zinc-200/90 rounded-2xl p-8 sm:p-9 shadow-sm">
+          <div className="bg-white border border-zinc-200/90 rounded-2xl p-5 sm:p-8 lg:p-9 shadow-sm">
             
             {/* Header */}
             <div className="mb-7 text-center sm:text-left">

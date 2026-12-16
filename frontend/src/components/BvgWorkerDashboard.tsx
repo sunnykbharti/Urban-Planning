@@ -212,8 +212,8 @@ export const BvgWorkerDashboard: React.FC<BvgWorkerDashboardProps> = ({
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
       {/* BVG Official Banner */}
-      <div className="bg-gradient-to-r from-amber-700 via-orange-800 to-amber-950 rounded-2xl p-6 text-white shadow-xl relative overflow-hidden border border-amber-600/30">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
+      <div className="bg-gradient-to-r from-amber-700 via-orange-800 to-amber-950 rounded-2xl p-4 sm:p-6 text-white shadow-xl relative overflow-hidden border border-amber-600/30">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 sm:gap-6 relative z-10">
           <div className="space-y-2">
             <div className="flex items-center gap-2 flex-wrap">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider bg-white/20 backdrop-blur-md text-amber-200 border border-white/10">
@@ -236,17 +236,17 @@ export const BvgWorkerDashboard: React.FC<BvgWorkerDashboardProps> = ({
           </div>
 
           {/* Quick Metrics */}
-          <div className="grid grid-cols-3 gap-3 bg-black/25 backdrop-blur-md p-3.5 rounded-xl border border-white/10 text-center">
-            <div className="px-3">
-              <div className="text-2xl font-black text-amber-300">{activeReports.length}</div>
+          <div className="grid grid-cols-3 gap-2 sm:gap-3 bg-black/25 backdrop-blur-md p-3 sm:p-3.5 rounded-xl border border-white/10 text-center">
+            <div className="px-1.5 sm:px-3">
+              <div className="text-lg sm:text-2xl font-black text-amber-300">{activeReports.length}</div>
               <div className="text-[10px] uppercase font-bold text-amber-200/80 tracking-wider">Assigned</div>
             </div>
-            <div className="px-3 border-l border-white/10">
-              <div className="text-2xl font-black text-red-400">{urgentReports.length}</div>
+            <div className="px-1.5 sm:px-3 border-l border-white/10">
+              <div className="text-lg sm:text-2xl font-black text-red-400">{urgentReports.length}</div>
               <div className="text-[10px] uppercase font-bold text-amber-200/80 tracking-wider">Urgent</div>
             </div>
-            <div className="px-3 border-l border-white/10">
-              <div className="text-2xl font-black text-emerald-400">{resolvedReports.length}</div>
+            <div className="px-1.5 sm:px-3 border-l border-white/10">
+              <div className="text-lg sm:text-2xl font-black text-emerald-400">{resolvedReports.length}</div>
               <div className="text-[10px] uppercase font-bold text-amber-200/80 tracking-wider">AI Verified</div>
             </div>
           </div>
@@ -301,7 +301,7 @@ export const BvgWorkerDashboard: React.FC<BvgWorkerDashboardProps> = ({
             onSelectReport={onSelectReport}
             userRole="bvg_worker"
             compact={true}
-            height="380px"
+            heightClass="h-[280px] sm:h-[360px] lg:h-[380px]"
             title="Beat 01 route and incident map"
             subtitle="Map of assigned field tasks and hazards."
           />

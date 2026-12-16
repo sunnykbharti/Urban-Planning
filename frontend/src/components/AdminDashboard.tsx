@@ -214,7 +214,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       )}
 
       {/* 3 Plain Sentence-Case Tabs */}
-      <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-[6px] text-xs">
+      <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-0.5 rounded-[6px] text-xs w-full sm:w-auto">
         <button
           onClick={() => setActiveTab('bvg_work')}
           className={`px-3 py-1.5 rounded-[6px] font-medium transition-colors cursor-pointer ${
@@ -266,7 +266,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
               </p>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl text-xs font-bold">
+            <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold w-full sm:w-auto">
               {(['all', 'urgent', 'in_progress', 'resolved'] as const).map(f => (
                 <button
                   key={f}
@@ -285,23 +285,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
           {/* Leaflet Map Preview */}
           <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-xs">
-            <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50">
+            <div className="p-3 sm:p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/50">
               <span className="text-xs font-black text-slate-800 flex items-center gap-2">
-                <MapPin className="w-4 h-4 text-[#001e40]" />
-                CSJMU Live Dispatch Beat Map (Red = Urgent &bull; Yellow = Medium &bull; Green = Low/Resolved)
+                <MapPin className="w-4 h-4 text-[#001e40] shrink-0" />
+                <span>CSJMU Live Dispatch Beat Map (Red = Urgent &bull; Yellow = Medium &bull; Green = Low/Resolved)</span>
               </span>
               <span className="text-xs text-slate-500 font-semibold">
                 {reports.length} Map Waypoints
               </span>
             </div>
-            <div className="h-[360px] w-full">
+            <div className="w-full">
               <LeafletCampusMap
                 reports={reports}
                 onSelectReport={onSelectReport}
-                filterSeverity="all"
-                height="100%"
-                center={[26.5030, 80.2678]}
-                zoom={16}
+                userRole="super_admin"
+                compact={true}
+                heightClass="h-[280px] sm:h-[360px]"
               />
             </div>
           </div>

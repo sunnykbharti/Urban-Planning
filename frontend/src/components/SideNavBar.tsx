@@ -76,17 +76,17 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
 
   return (
     <>
-      {/* Mobile Backdrop */}
+      {/* Mobile & Tablet Backdrop */}
       {isMobileOpen && (
         <div
-          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
           onClick={onCloseMobile}
         />
       )}
 
-      {/* Sidebar */}
-      <aside className={`fixed left-0 top-16 bottom-0 h-[calc(100vh-4rem)] w-[240px] z-40 flex flex-col bg-white border-r border-gray-200 transition-transform duration-200 ${
-        isMobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full md:translate-x-0'
+      {/* Sidebar (Slide-over drawer on mobile & tablet, pinned rail on lg+ desktop) */}
+      <aside className={`fixed left-0 top-16 bottom-0 h-[calc(100dvh-4rem)] w-[240px] max-w-[85vw] z-40 flex flex-col bg-white border-r border-gray-200 transition-transform duration-200 ${
+        isMobileOpen ? 'translate-x-0 shadow-2xl' : '-translate-x-full lg:translate-x-0'
       }`}>
 
         {/* Top Section */}
@@ -160,6 +160,16 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
                 {navBtn('map', 'Campus map', <MapIcon className="w-4 h-4" />)}
                 {navBtn('planning', 'Planning board', <LayoutGrid className="w-4 h-4" />)}
                 {navBtn('analytics', 'Waste analytics', <BarChart3 className="w-4 h-4" />)}
+                <button
+                  onClick={() => {
+                    onOpenSettings();
+                    if (onCloseMobile) onCloseMobile();
+                  }}
+                  className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm text-gray-600 hover:bg-gray-50 hover:text-black transition-colors text-left cursor-pointer"
+                >
+                  <Settings className="w-4 h-4 text-gray-400" />
+                  <span>System Config</span>
+                </button>
               </div>
             )}
           </nav>
@@ -212,20 +222,20 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
       </aside>
 
       {/* Mobile Bottom Navigation */}
-      <nav className="fixed bottom-0 left-0 right-0 h-14 bg-white border-t border-gray-200 z-30 flex items-center justify-around px-2 md:hidden">
+      <nav className="fixed bottom-0 left-0 right-0 min-h-14 pb-[env(safe-area-inset-bottom)] bg-white border-t border-gray-200 z-30 flex items-center justify-around px-1 md:hidden">
         <button
-          onClick={() => handleTabClick(isStudent ? 'student_dashboard' : isBvg ? 'bvg_dashboard' : isManagement ? 'management_dashboard' : 'admin_dashboard')}
-          className={`flex flex-col items-center justify-center gap-0.5 py-1 px-3 text-[10px] font-medium transition-colors ${
-            activeTab.includes('dashboard') ? 'text-[#001e40] font-semibold' : 'text-gray-400'
+          onClick={() => handleTabClick(isDeveloper ? 'developer_hub' : isStudent ? 'student_dashboard' : isBvg ? 'bvg_dashboard' : isManagement ? 'management_dashboard' : 'admin_dashboard')}
+          className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 text-[10px] font-medium transition-colors ${
+            activeTab.includes('dashboard') || activeTab === 'developer_hub' ? 'text-[#001e40] font-semibold' : 'text-gray-400'
           }`}
         >
           <LayoutGrid className="w-4 h-4" />
-          <span>{isStudent ? 'Campus Feed' : 'Dashboard'}</span>
+          <span>{isStudent ? 'Feed' : isDeveloper ? 'Dev Hub' : 'Home'}</span>
         </button>
 
         <button
           onClick={() => handleTabClick('map')}
-          className={`flex flex-col items-center justify-center gap-0.5 py-1 px-3 text-[10px] font-medium transition-colors ${
+          className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 text-[10px] font-medium transition-colors ${
             activeTab === 'map' ? 'text-[#001e40] font-semibold' : 'text-gray-400'
           }`}
         >
@@ -234,13 +244,23 @@ export const SideNavBar: React.FC<SideNavBarProps> = ({
         </button>
 
         <button
-          onClick={() => handleTabClick(isStudent ? 'my_reports' : 'operations')}
-          className={`flex flex-col items-center justify-center gap-0.5 py-1 px-3 text-[10px] font-medium transition-colors ${
-            activeTab === 'my_reports' || activeTab === 'operations' ? 'text-[#001e40] font-semibold' : 'text-gray-400'
+          onClick={() => { onOpenReportDrawer(); if (onCloseMobile) onCloseMobile(); }}
+          className="flex flex-col items-center justify-center gap-0.5 py-1 px-2.5 text-[10px] font-semibold text-black"
+          aria-label="Report an incident"
+        >
+          <span className="w-7 h-7 rounded-full bg-black text-white flex items-center justify-center shadow-xs">
+            <Plus className="w-4 h-4" />
+          </span>
+        </button>
+
+        <button
+          onClick={() => handleTabClick(isStudent ? 'my_reports' : isManagement ? 'analytics' : 'operations')}
+          className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 text-[10px] font-medium transition-colors ${
+            activeTab === 'my_reports' || activeTab === 'operations' || activeTab === 'analytics' ? 'text-[#001e40] font-semibold' : 'text-gray-400'
           }`}
         >
-          {isStudent ? <FileText className="w-4 h-4" /> : <Activity className="w-4 h-4" />}
-          <span>{isStudent ? 'My Reports' : 'Operations'}</span>
+          {isStudent ? <FileText className="w-4 h-4" /> : isManagement ? <BarChart3 className="w-4 h-4" /> : <Activity className="w-4 h-4" />}
+          <span>{isStudent ? 'My Reports' : isManagement ? 'Analytics' : 'Ops'}</span>
         </button>
       </nav>
     </>
